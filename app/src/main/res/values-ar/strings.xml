@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">جهات الاتصال</string>
+    <string name="search">بحث</string>
+    <string name="done">تم</string>
+    <string name="edit">تعديل</string>
+    <string name="cancel">إلغاء</string>
+    <string name="contacts_title">جهات الاتصال</string>
+    <string name="no_results">لا توجد نتائج</string>
+    <string name="allow_access">السماح بالوصول</string>
+    <string name="open_settings">فتح الإعدادات</string>
+    <string name="contacts_perm_title">الوصول إلى جهات الاتصال</string>
+    <string name="contacts_perm_body">اسمح لجهات الاتصال بالوصول إلى جهات اتصالك لتتمكن من رؤية الأشخاص الذين تعرفهم والاتصال بهم.</string>
+    <string name="notes">ملاحظات</string>
+    <string name="send_message">إرسال رسالة</string>
+    <string name="share_contact">مشاركة جهة الاتصال</string>
+    <string name="add_favorite">إضافة إلى المفضلة</string>
+    <string name="remove_favorite">إزالة من المفضلة</string>
+    <string name="save_failed">تعذّر حفظ جهة الاتصال</string>
+    <string name="new_contact">جهة اتصال جديدة</string>
+    <string name="edit_contact">تعديل جهة الاتصال</string>
+    <string name="first_name">الاسم الأول</string>
+    <string name="last_name">اسم العائلة</string>
+    <string name="company">الشركة</string>
+    <string name="phone">الهاتف</string>
+    <string name="email">البريد الإلكتروني</string>
+    <string name="add_phone">إضافة رقم</string>
+    <string name="add_email">إضافة بريد</string>
+    <string name="label_mobile">جوال</string>
+    <string name="label_home">المنزل</string>
+    <string name="label_work">العمل</string>
+    <string name="label_main">رئيسي</string>
+    <string name="label_other">آخر</string>
+    <string name="delete_contact">حذف جهة الاتصال</string>
+    <string name="choose_sim">اختر شريحة للاتصال بها</string>
+    <string name="sim_n">الشريحة %1$d</string>
+    <string name="vcard_imported">تم استيراد %1$d جهة اتصال</string>
+    <string name="vcard_failed">تعذّر استيراد أي جهة اتصال من هذا الملف</string>
+</resources>

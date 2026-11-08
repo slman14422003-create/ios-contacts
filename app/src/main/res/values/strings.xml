@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Contacts</string>
+    <string name="search">Search</string>
+    <string name="done">Done</string>
+    <string name="edit">Edit</string>
+    <string name="cancel">Cancel</string>
+    <string name="contacts_title">Contacts</string>
+    <string name="no_results">No Results</string>
+    <string name="allow_access">Allow Access</string>
+    <string name="open_settings">Open Settings</string>
+    <string name="contacts_perm_title">Contacts Access</string>
+    <string name="contacts_perm_body">Allow Contacts to access your contacts so you can see and call the people you know.</string>
+    <string name="notes">Notes</string>
+    <string name="send_message">Send Message</string>
+    <string name="share_contact">Share Contact</string>
+    <string name="add_favorite">Add to Favorites</string>
+    <string name="remove_favorite">Remove from Favorites</string>
+    <string name="save_failed">Could not save the contact</string>
+    <string name="new_contact">New Contact</string>
+    <string name="edit_contact">Edit Contact</string>
+    <string name="first_name">First name</string>
+    <string name="last_name">Last name</string>
+    <string name="company">Company</string>
+    <string name="phone">Phone</string>
+    <string name="email">Email</string>
+    <string name="add_phone">add phone</string>
+    <string name="add_email">add email</string>
+    <string name="label_mobile">mobile</string>
+    <string name="label_home">home</string>
+    <string name="label_work">work</string>
+    <string name="label_main">main</string>
+    <string name="label_other">other</string>
+    <string name="delete_contact">Delete Contact</string>
+    <string name="choose_sim">Choose a SIM to call from</string>
+    <string name="sim_n">SIM %1$d</string>
+    <string name="vcard_imported">Imported %1$d contacts</string>
+    <string name="vcard_failed">No contacts could be imported from this file</string>
+</resources>
