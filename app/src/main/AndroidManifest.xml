@@ -12,6 +12,7 @@
     <!-- Package visibility (Android 11+): the companion Messages app, used for the Message button. -->
     <queries>
         <package android:name="app.ios.messages" />
+        <package android:name="com.iosphone.app" />
         <intent>
             <action android:name="android.intent.action.SENDTO" />
             <data android:scheme="smsto" />

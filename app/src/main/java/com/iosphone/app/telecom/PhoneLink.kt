@@ -1,0 +1,32 @@
+package com.iosphone.app.telecom
+
+import android.content.Context
+import android.content.Intent
+
+/**
+ * Hand-off to the companion iOS Phone app for what only a dialer can do: the call recordings of a contact,
+ * and the call history / block screen of a number. Both controls are hidden when the Phone app is missing.
+ */
+object PhoneLink {
+    const val PACKAGE = "com.iosphone.app"
+    private const val ACTION_RECORDINGS = "com.iosphone.app.action.RECORDINGS"
+    private const val ACTION_CALL_INFO = "com.iosphone.app.action.CALL_INFO"
+
+    fun installed(context: Context): Boolean = runCatching {
+        context.packageManager.getPackageInfo(PACKAGE, 0)
+        true
+    }.getOrDefault(false)
+
+    private fun launch(context: Context, intent: Intent) {
+        intent.setPackage(PACKAGE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(intent) }
+    }
+
+    fun openRecordings(context: Context, contactId: Long) {
+        launch(context, Intent(ACTION_RECORDINGS).putExtra("contact_id", contactId))
+    }
+
+    fun openCallInfo(context: Context, number: String) {
+        launch(context, Intent(ACTION_CALL_INFO).putExtra("number", number))
+    }
+}

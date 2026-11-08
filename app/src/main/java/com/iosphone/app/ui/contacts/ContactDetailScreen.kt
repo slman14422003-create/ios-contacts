@@ -78,6 +78,7 @@ private fun ContactDetailContent(contact: Contact) {
     val first = contact.phones.firstOrNull()
     val screenBg = if (colors.dark) colors.background else colors.grouped
     val cardShape = RoundedCornerShape(22.dp)
+    val phoneInstalled = androidx.compose.runtime.remember { com.iosphone.app.telecom.PhoneLink.installed(context) }
 
     Column(Modifier.fillMaxSize().background(screenBg).verticalScroll(rememberScrollState()).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -109,6 +110,11 @@ private fun ContactDetailContent(contact: Contact) {
                 com.iosphone.app.telecom.Messaging.open(context, first!!.number)
             }
             ActionCircle(IosIcons.Phone, first != null) { call(first!!.number) }
+            if (phoneInstalled) {
+                ActionCircle(IosIcons.Recordings, true) {
+                    com.iosphone.app.telecom.PhoneLink.openRecordings(context, contact.id)
+                }
+            }
             ActionCircle(Icons.Filled.Mail, contact.emails.isNotEmpty()) {
                 runCatching {
                     context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + contact.emails.first().address)))
@@ -188,6 +194,12 @@ private fun ContactDetailContent(contact: Contact) {
                 scope.launch {
                     ContactsWriter.setStarred(context, contact.id, !contact.starred)
                     data.invalidate()
+                }
+            }
+            if (phoneInstalled && first != null) {
+                Hairline()
+                ActionRow(stringResource(R.string.call_history_block), destructive = true) {
+                    com.iosphone.app.telecom.PhoneLink.openCallInfo(context, first.number)
                 }
             }
         }
