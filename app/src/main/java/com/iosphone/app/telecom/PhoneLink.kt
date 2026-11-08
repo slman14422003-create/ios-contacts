@@ -18,8 +18,8 @@ object PhoneLink {
     }.getOrDefault(false)
 
     private fun launch(context: Context, intent: Intent) {
-        intent.setPackage(PACKAGE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { context.startActivity(intent) }
+        intent.setPackage(PACKAGE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(Transitions.EXTRA_RETURN, true)
+        Transitions.start(context, intent)
     }
 
     fun openRecordings(context: Context, contactId: Long) {

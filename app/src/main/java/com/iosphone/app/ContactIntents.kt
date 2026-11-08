@@ -74,6 +74,17 @@ object ContactIntents {
         }
     }
 
+    fun quickId(uri: Uri): Long? {
+        if (uri.authority != ContactsContract.AUTHORITY) return null
+        val segs = uri.pathSegments
+        if (segs.firstOrNull() != "contacts") return null
+        return if (segs.getOrNull(1) == "lookup") {
+            if (segs.size >= 4) segs[3].toLongOrNull() else null
+        } else {
+            segs.getOrNull(1)?.toLongOrNull()
+        }
+    }
+
     fun pickKind(intent: Intent?): PickKind? {
         intent ?: return null
         if (intent.action != Intent.ACTION_PICK && intent.action != Intent.ACTION_GET_CONTENT) return null

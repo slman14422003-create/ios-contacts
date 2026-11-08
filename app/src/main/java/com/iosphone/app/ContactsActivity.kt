@@ -13,7 +13,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.iosphone.app.data.AppData
 import com.iosphone.app.data.AppSettings
+import com.iosphone.app.telecom.Transitions
 import com.iosphone.app.data.Contact
 import com.iosphone.app.ui.shell.ContactsShell
 import com.iosphone.app.ui.theme.IosTheme
@@ -22,6 +24,7 @@ import com.iosphone.app.util.LocaleHelper
 class ContactsActivity : ComponentActivity() {
     private var request by mutableStateOf<ContactsRequest?>(null)
     private var pick by mutableStateOf<PickKind?>(null)
+    private var returnToCaller by mutableStateOf(false)
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(LocaleHelper.wrap(newBase))
@@ -30,9 +33,12 @@ class ContactsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppSettings.init(this)
+        Transitions.install(this)
+        AppData.warm(this)
         enableEdgeToEdge()
         window.isNavigationBarContrastEnforced = false
         pick = ContactIntents.pickKind(intent)
+        returnToCaller = intent.getBooleanExtra(Transitions.EXTRA_RETURN, false)
         if (savedInstanceState == null) request = ContactIntents.parse(intent)
         setContent {
             IosTheme(syncSystemBars = true) {
@@ -40,6 +46,8 @@ class ContactsActivity : ComponentActivity() {
                     request = request,
                     onRequestHandled = { request = null },
                     onPick = pick?.let { kind -> { contact: Contact -> deliver(contact, kind) } },
+                    returnToCaller = returnToCaller,
+                    onClose = { finish() },
                 )
             }
         }
@@ -49,7 +57,18 @@ class ContactsActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         pick = ContactIntents.pickKind(intent)
+        returnToCaller = intent.getBooleanExtra(Transitions.EXTRA_RETURN, false)
         request = ContactIntents.parse(intent)
+    }
+
+    override fun onStop() {
+        returnToCaller = false
+        super.onStop()
+    }
+
+    override fun finish() {
+        super.finish()
+        Transitions.finished(this)
     }
 
     /** Returns the chosen contact / number / address to the app that asked (ACTION_PICK). */

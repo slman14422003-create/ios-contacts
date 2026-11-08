@@ -20,6 +20,10 @@ import com.iosphone.app.ui.common.SimPicker
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import com.iosphone.app.ui.common.Motion
 import androidx.compose.ui.platform.LocalContext
 import com.iosphone.app.ContactIntents
 import com.iosphone.app.ContactsRequest
@@ -51,11 +55,25 @@ fun ContactsShell(
     request: ContactsRequest? = null,
     onRequestHandled: () -> Unit = {},
     onPick: ((Contact) -> Unit)? = null,
+    returnToCaller: Boolean = false,
+    onClose: () -> Unit = {},
 ) {
     val colors = Ios.colors
     val context = LocalContext.current
     val data = rememberAppData()
-    val nav = remember { Nav() }
+    val nav = remember {
+        Nav().also { n ->
+            (request as? ContactsRequest.Open)?.let { r ->
+                ContactIntents.quickId(r.uri)?.let { n.push(Route.ContactDetail(it)) }
+            }
+        }
+    }
+    SideEffect {
+        nav.returnOnEmpty = returnToCaller
+        nav.onEmpty = onClose
+    }
+    val pushed by animateFloatAsState(if (nav.stack.isEmpty()) 0f else 1f, tween(Motion.PushMs, easing = Motion.PushEase), label = "pushed")
+    val sign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     var query by rememberSaveable { mutableStateOf("") }
     val canRead = context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
     val canWrite = context.checkSelfPermission(Manifest.permission.WRITE_CONTACTS) == PackageManager.PERMISSION_GRANTED
@@ -68,11 +86,20 @@ fun ContactsShell(
                 nav.push(Route.Editor(null, r.number, r.name, r.email, r.company, r.note))
                 onRequestHandled()
             }
-            is ContactsRequest.Open -> if (canRead && data.loaded) {
-                val id = ContactIntents.resolveContactId(context, r.uri)
-                nav.stack.clear()
-                if (id != null) nav.push(Route.ContactDetail(id))
-                onRequestHandled()
+            is ContactsRequest.Open -> {
+                val quick = ContactIntents.quickId(r.uri)
+                if (quick != null) {
+                    if (nav.stack.lastOrNull() != Route.ContactDetail(quick)) {
+                        nav.stack.clear()
+                        nav.push(Route.ContactDetail(quick))
+                    }
+                    onRequestHandled()
+                } else if (canRead && data.loaded) {
+                    val id = ContactIntents.resolveContactId(context, r.uri)
+                    nav.stack.clear()
+                    if (id != null) nav.push(Route.ContactDetail(id))
+                    onRequestHandled()
+                }
             }
             is ContactsRequest.Edit -> if (canRead && data.loaded) {
                 val id = ContactIntents.resolveContactId(context, r.uri)
@@ -101,23 +128,31 @@ fun ContactsShell(
     CompositionLocalProvider(LocalAppData provides data, LocalNav provides nav) {
         RequestPermissionsOnce()
         Box(Modifier.fillMaxSize().background(colors.background)) {
-            val sheetBlur by animateFloatAsState(if (SimPicker.number != null) 40f else 0f, tween(240), label = "simBlur")
+            val sheetBlur by animateFloatAsState(if (SimPicker.number != null) Motion.MenuBlur else 0f, tween(Motion.MenuMs, easing = Motion.MenuEase), label = "simBlur")
+            val sheetDim by animateFloatAsState(if (SimPicker.number != null) Motion.MenuDim else 0f, tween(Motion.MenuMs, easing = Motion.MenuEase), label = "simDim")
             Box(
                 Modifier.fillMaxSize().graphicsLayer {
-                    renderEffect = if (sheetBlur > 0.5f) BlurEffect(sheetBlur, sheetBlur, TileMode.Clamp) else null
+                    translationX = -pushed * size.width * Motion.Parallax * sign
                 },
-            ) { ContactsScreen(query, onPick) }
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (SimPicker.number != null) 1f else 0f }.background(Color.Black.copy(alpha = 0.3f)))
-            GlassSearchField(
-                value = query,
-                onChange = { query = it },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .imePadding()
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-            )
+            ) {
+                Box(
+                    Modifier.fillMaxSize().graphicsLayer {
+                        renderEffect = if (sheetBlur > 0.5f) BlurEffect(sheetBlur, sheetBlur, TileMode.Clamp) else null
+                    },
+                ) { ContactsScreen(query, onPick) }
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = sheetDim / Motion.MenuDim }.background(Color.Black.copy(alpha = Motion.MenuDim)))
+                GlassSearchField(
+                    value = query,
+                    onChange = { query = it },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                )
+            }
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = pushed * Motion.PushDim }.background(Color.Black))
             EdgeScrims(if (nav.stack.isNotEmpty() && !colors.dark) colors.grouped else colors.background)
             RouteLayer(nav)
             SimPickerHost()

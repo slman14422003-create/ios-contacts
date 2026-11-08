@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.iosphone.app.R
 import com.iosphone.app.data.Contact
+import com.iosphone.app.data.ContactsRepository
 import com.iosphone.app.data.ContactsWriter
 import com.iosphone.app.data.LocalAppData
 import com.iosphone.app.ui.common.IosIcons
@@ -58,9 +59,15 @@ fun ContactDetailScreen(id: Long) {
     val data = LocalAppData.current
     val nav = LocalNav.current
     val colors = Ios.colors
-    val contact = data.contactById(id)
+    val context = LocalContext.current
+    val cached = data.contactById(id)
+    var seed by remember(id) { mutableStateOf<Contact?>(null) }
+    LaunchedEffect(id) {
+        if (cached == null && seed == null) seed = ContactsRepository.loadOne(context, id)
+    }
+    val contact = cached ?: if (data.loaded) null else seed
     if (contact == null) {
-        Box(Modifier.fillMaxSize().background(colors.grouped))
+        Box(Modifier.fillMaxSize().background(if (colors.dark) colors.background else colors.grouped))
         if (data.loaded) LaunchedEffect(Unit) { nav.pop() }
         return
     }

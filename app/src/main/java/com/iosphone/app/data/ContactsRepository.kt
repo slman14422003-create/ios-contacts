@@ -13,14 +13,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 object ContactsRepository {
-    suspend fun load(context: Context): List<Contact> = withContext(Dispatchers.IO) {
+    suspend fun loadOne(context: Context, id: Long): Contact? = load(context, id).firstOrNull()
+
+    suspend fun load(context: Context, onlyId: Long? = null): List<Contact> = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
+        val only = onlyId?.toString()?.let { arrayOf(it) }
         val phones = HashMap<Long, MutableList<ContactPhone>>()
         resolver.query(
             Phone.CONTENT_URI,
             arrayOf(Phone.CONTACT_ID, Phone.NUMBER, Phone.TYPE, Phone.LABEL),
-            null,
-            null,
+            if (only != null) Phone.CONTACT_ID + "=?" else null,
+            only,
             null,
         )?.use { c ->
             while (c.moveToNext()) {
@@ -40,8 +43,8 @@ object ContactsRepository {
         resolver.query(
             Email.CONTENT_URI,
             arrayOf(Email.CONTACT_ID, Email.ADDRESS, Email.TYPE, Email.LABEL),
-            null,
-            null,
+            if (only != null) Email.CONTACT_ID + "=?" else null,
+            only,
             null,
         )?.use { c ->
             while (c.moveToNext()) {
@@ -69,8 +72,8 @@ object ContactsRepository {
                 ContactsContract.Data.DATA2,
                 ContactsContract.Data.DATA3,
             ),
-            ContactsContract.Data.MIMETYPE + " IN (?,?,?)",
-            arrayOf(StructuredName.CONTENT_ITEM_TYPE, Organization.CONTENT_ITEM_TYPE, Note.CONTENT_ITEM_TYPE),
+            ContactsContract.Data.MIMETYPE + " IN (?,?,?)" + (if (only != null) " AND " + ContactsContract.Data.CONTACT_ID + "=?" else ""),
+            arrayOf(StructuredName.CONTENT_ITEM_TYPE, Organization.CONTENT_ITEM_TYPE, Note.CONTENT_ITEM_TYPE) + (only ?: emptyArray<String>()),
             null,
         )?.use { c ->
             while (c.moveToNext()) {
@@ -102,8 +105,8 @@ object ContactsRepository {
                 ContactsTable.PHOTO_URI,
                 ContactsTable.LOOKUP_KEY,
             ),
-            null,
-            null,
+            if (only != null) ContactsTable._ID + "=?" else null,
+            only,
             null,
         )?.use { c ->
             while (c.moveToNext()) {
