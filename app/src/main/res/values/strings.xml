@@ -36,4 +36,5 @@
     <string name="sim_n">SIM %1$d</string>
     <string name="vcard_imported">Imported %1$d contacts</string>
     <string name="vcard_failed">No contacts could be imported from this file</string>
+    <string name="call_history_block">Call History &amp; Block</string>
 </resources>

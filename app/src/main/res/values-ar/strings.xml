@@ -36,4 +36,5 @@
     <string name="sim_n">الشريحة %1$d</string>
     <string name="vcard_imported">تم استيراد %1$d جهة اتصال</string>
     <string name="vcard_failed">تعذّر استيراد أي جهة اتصال من هذا الملف</string>
+    <string name="call_history_block">سجل المكالمات والحظر</string>
 </resources>
