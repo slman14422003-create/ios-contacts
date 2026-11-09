@@ -86,6 +86,22 @@ import com.iosphone.app.ui.common.PermissionGate
 import com.iosphone.app.ui.common.Route
 import com.iosphone.app.ui.theme.Ios
 import com.iosphone.app.ui.theme.IosType
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.LocalContext
+import com.iosphone.app.data.AppSettings
+import com.iosphone.app.data.FrequentContacts
+import com.iosphone.app.ui.common.GlassTextButton
+import java.text.Collator
 
 private const val ArabicOrder = "ابتثجحخدذرزسشصضطظعغفقكلمنهوي"
 
@@ -117,39 +133,85 @@ private fun sectionOf(name: String): String {
 }
 
 @Composable
-fun ContactsScreen(query: String = "", onPick: ((Contact) -> Unit)? = null) {
+fun ContactsScreen(query: String = "", onPick: ((Contact) -> Unit)? = null, selection: ContactSelection) {
     PermissionGate(
         Manifest.permission.READ_CONTACTS,
         stringResource(R.string.contacts_perm_title),
         stringResource(R.string.contacts_perm_body),
-    ) { ContactList(query, onPick) }
+    ) { ContactList(query, onPick, selection) }
 }
 
 private val IndexWidth = 30.dp
 
+private fun splitName(c: Contact): Pair<String, String> {
+    if (c.given.isNotEmpty() && c.family.isNotEmpty()) return c.given to c.family
+    val parts = c.name.trim().split(' ').filter { it.isNotEmpty() }
+    return if (parts.size > 1) parts.dropLast(1).joinToString(" ") to parts.last() else "" to c.name
+}
+
+private fun sortName(c: Contact, byLast: Boolean): String {
+    if (!byLast) return c.name
+    val (given, family) = splitName(c)
+    return (family + " " + given).trim()
+}
+
+private class TopSection(val key: String, val titleRes: Int, val people: List<Contact>)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ContactList(query: String, onPick: ((Contact) -> Unit)?) {
+private fun ContactList(query: String, onPick: ((Contact) -> Unit)?, selection: ContactSelection) {
     val colors = Ios.colors
+    val context = LocalContext.current
     val data = LocalAppData.current
     val nav = LocalNav.current
     val all = data.contacts
+    val byLast = AppSettings.sortBy == 1
     val filtered = remember(all, query) { ContactSearch.filter(all, query) }
-    val sections = remember(filtered) {
-        if (query.isBlank()) filtered.groupBy { sectionOf(it.name) }.toSortedMap(sectionComparator)
-        else linkedMapOf("" to filtered)
+    val ordered = remember(filtered, byLast, query) {
+        if (query.isNotBlank() || !byLast) {
+            filtered
+        } else {
+            val collator = Collator.getInstance()
+            filtered.map { collator.getCollationKey(sortName(it, true)) to it }.sortedWith(compareBy { it.first }).map { it.second }
+        }
     }
-    val indexMap = remember(sections) {
+    val sections = remember(ordered, byLast) {
+        if (query.isBlank()) ordered.groupBy { sectionOf(sortName(it, byLast)) }.toSortedMap(sectionComparator)
+        else linkedMapOf("" to ordered)
+    }
+    val showFavorites = AppSettings.showFavorites
+    val favorites = remember(all, showFavorites, query) {
+        if (query.isBlank() && showFavorites) all.filter { it.starred } else emptyList()
+    }
+    val showFrequent = AppSettings.showFrequent
+    var frequentIds by remember { mutableStateOf<List<Long>>(emptyList()) }
+    LaunchedEffect(showFrequent, all) {
+        frequentIds = if (showFrequent) FrequentContacts.load(context, data) else emptyList()
+    }
+    val frequent = remember(frequentIds, all, query) {
+        if (query.isBlank()) frequentIds.mapNotNull { id -> all.firstOrNull { it.id == id } } else emptyList()
+    }
+    val topSections = remember(favorites, frequent) {
+        buildList {
+            if (favorites.isNotEmpty()) add(TopSection("fav", R.string.favorites, favorites))
+            if (frequent.isNotEmpty()) add(TopSection("freq", R.string.frequently_contacted, frequent))
+        }
+    }
+    val topCount = topSections.sumOf { 1 + it.people.size }
+    val indexMap = remember(sections, topCount) {
         val map = LinkedHashMap<String, Int>()
-        var i = 1
+        var i = 1 + topCount
         for ((letter, people) in sections) {
             map[letter] = i
             i += (if (letter.isEmpty()) 0 else 1) + people.size
         }
         map
     }
+    val visibleIds = remember(filtered) { filtered.map { it.id } }
+    val allSelected = visibleIds.isNotEmpty() && selection.ids.containsAll(visibleIds)
     val listState = rememberLazyListState()
     val showIndex = query.isBlank() && sections.size > 1
+    val rowEndInset = if (showIndex) IndexWidth - 4.dp else 0.dp
     var activeLetter by remember { mutableStateOf<String?>(null) }
     var lastLetter by remember { mutableStateOf("") }
     val isActive by remember { derivedStateOf { activeLetter != null } }
@@ -164,6 +226,8 @@ private fun ContactList(query: String, onPick: ((Contact) -> Unit)?) {
         label = "indexDim",
     )
 
+    BackHandler(enabled = selection.active) { selection.stop() }
+
     Box(Modifier.fillMaxSize().background(colors.background)) {
         LazyColumn(
             state = listState,
@@ -177,15 +241,45 @@ private fun ContactList(query: String, onPick: ((Contact) -> Unit)?) {
         ) {
             item(key = "top", contentType = "top") {
                 Column(Modifier.statusBarsPadding()) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        Spacer(Modifier.weight(1f))
-                        GlassIconButton(Icons.Filled.Add, onClick = { nav.push(Route.Editor(null, null)) })
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (selection.active) {
+                            GlassTextButton(
+                                stringResource(if (allSelected) R.string.deselect_all else R.string.select_all),
+                                onClick = { if (allSelected) selection.replace(emptyList()) else selection.replace(visibleIds) },
+                            )
+                            Spacer(Modifier.weight(1f))
+                            GlassTextButton(
+                                stringResource(R.string.done),
+                                onClick = { selection.stop() },
+                                accent = colors.tint,
+                                bold = true,
+                            )
+                        } else {
+                            GlassIconButton(Icons.Filled.Settings, onClick = { nav.push(Route.Settings) })
+                            Spacer(Modifier.weight(1f))
+                            if (onPick == null && all.isNotEmpty()) {
+                                GlassTextButton(stringResource(R.string.edit), onClick = { selection.start() })
+                                Spacer(Modifier.width(10.dp))
+                            }
+                            GlassIconButton(Icons.Filled.Add, onClick = { nav.push(Route.Editor(null, null)) })
+                        }
                     }
                     BasicText(
-                        stringResource(R.string.contacts_title),
+                        if (selection.active) stringResource(R.string.n_selected, selection.ids.size) else stringResource(R.string.contacts_title),
                         style = IosType.largeTitle.copy(color = colors.label),
                         modifier = Modifier.padding(start = 16.dp, top = 2.dp, bottom = 8.dp),
                     )
+                }
+            }
+            for (section in topSections) {
+                stickyHeader(key = "t_" + section.key, contentType = "header") {
+                    SectionHeader(stringResource(section.titleRes))
+                }
+                items(section.people, key = { section.key + "_" + it.id }, contentType = { "contact" }) { c ->
+                    ListRow(c, rowEndInset, selection, onPick)
                 }
             }
             for ((letter, people) in sections) {
@@ -193,7 +287,7 @@ private fun ContactList(query: String, onPick: ((Contact) -> Unit)?) {
                     stickyHeader(key = "h_$letter", contentType = "header") { SectionHeader(letter) }
                 }
                 items(people, key = { it.id }, contentType = { "contact" }) { c ->
-                    ContactRow(c, endInset = if (showIndex) IndexWidth - 4.dp else 0.dp) { if (onPick != null) onPick(c) else nav.push(Route.ContactDetail(c.id)) }
+                    ListRow(c, rowEndInset, selection, onPick)
                 }
             }
             if (filtered.isEmpty() && data.loaded) {
@@ -236,6 +330,29 @@ private fun ContactList(query: String, onPick: ((Contact) -> Unit)?) {
 }
 
 @Composable
+private fun ListRow(c: Contact, endInset: Dp, selection: ContactSelection, onPick: ((Contact) -> Unit)?) {
+    val nav = LocalNav.current
+    val view = LocalView.current
+    val handleLong: () -> Unit = {
+        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        if (selection.active) selection.toggle(c.id) else selection.start(c.id)
+    }
+    ContactRow(
+        c,
+        endInset = endInset,
+        selecting = selection.active,
+        selected = c.id in selection.ids,
+        onLongClick = if (onPick == null) handleLong else null,
+    ) {
+        when {
+            selection.active -> selection.toggle(c.id)
+            onPick != null -> onPick(c)
+            else -> nav.push(Route.ContactDetail(c.id))
+        }
+    }
+}
+
+@Composable
 private fun SectionHeader(letter: String) {
     val colors = Ios.colors
     Box(
@@ -250,29 +367,44 @@ private fun SectionHeader(letter: String) {
 }
 
 @Composable
-fun ContactRow(c: Contact, endInset: Dp = 0.dp, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun ContactRow(
+    c: Contact,
+    endInset: Dp = 0.dp,
+    modifier: Modifier = Modifier,
+    selecting: Boolean = false,
+    selected: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit,
+) {
     val colors = Ios.colors
-    val text = remember(c.name, c.given, c.family) {
+    val lastFirst = AppSettings.nameFormat == 1
+    val text = remember(c.name, c.given, c.family, lastFirst) {
         buildAnnotatedString {
-            if (c.given.isNotEmpty() && c.family.isNotEmpty()) {
-                append(c.given + " ")
-                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(c.family) }
-            } else {
-                val parts = c.name.trim().split(' ').filter { it.isNotEmpty() }
-                if (parts.size > 1) {
-                    append(parts.dropLast(1).joinToString(" ") + " ")
-                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(parts.last()) }
-                } else {
-                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(c.name) }
+            val (given, family) = splitName(c)
+            when {
+                given.isEmpty() -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(family) }
+                lastFirst -> {
+                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(family) }
+                    append(" " + given)
+                }
+                else -> {
+                    append(given + " ")
+                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(family) }
                 }
             }
         }
     }
-    Column(modifier.fillMaxWidth().iosRow(onClick)) {
+    val slot by animateDpAsState(if (selecting) 40.dp else 0.dp, tween(220), label = "selectSlot")
+    Column(modifier.fillMaxWidth().iosRow(onLongClick, onClick)) {
         Row(
             Modifier.fillMaxWidth().height(56.dp).padding(start = 16.dp, end = 34.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (slot > 0.dp) {
+                Box(Modifier.width(slot).clipToBounds(), contentAlignment = Alignment.CenterStart) {
+                    SelectionDot(selected)
+                }
+            }
             Avatar(c.name, c.thumbUri, 38.dp)
             Spacer(Modifier.width(12.dp))
             BasicText(
@@ -283,7 +415,25 @@ fun ContactRow(c: Contact, endInset: Dp = 0.dp, modifier: Modifier = Modifier, o
                 modifier = Modifier.weight(1f),
             )
         }
-        Hairline(66.dp, endInset)
+        Hairline(66.dp + slot, endInset)
+    }
+}
+
+@Composable
+private fun SelectionDot(selected: Boolean) {
+    val colors = Ios.colors
+    val fill by animateColorAsState(if (selected) colors.tint else Color.Transparent, tween(140), label = "dotFill")
+    Box(
+        Modifier
+            .requiredSize(24.dp)
+            .clip(CircleShape)
+            .background(fill)
+            .border(1.5.dp, if (selected) colors.tint else colors.secondaryLabel, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) {
+            Image(Icons.Filled.Check, null, Modifier.size(16.dp), colorFilter = ColorFilter.tint(Color.White))
+        }
     }
 }
 

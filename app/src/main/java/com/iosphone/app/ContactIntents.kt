@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Email
 import android.provider.ContactsContract.CommonDataKinds.Phone
+import com.iosphone.app.data.Contact
 import com.iosphone.app.data.ContactsWriter
 import com.iosphone.app.data.PhoneLabels
 import java.io.ByteArrayOutputStream
@@ -212,6 +213,38 @@ object VCards {
         }
         return result
     }
+
+    /** Writes contacts as a vCard 3.0 file (names, phones, emails, organisation, note). */
+    fun write(contacts: List<Contact>): String {
+        val sb = StringBuilder()
+        for (c in contacts) {
+            val given = c.given.ifEmpty { if (c.family.isEmpty()) c.name else "" }
+            sb.append("BEGIN:VCARD\r\nVERSION:3.0\r\n")
+            sb.append("N:").append(escape(c.family)).append(';').append(escape(given)).append(";;;\r\n")
+            sb.append("FN:").append(escape(c.name)).append("\r\n")
+            if (c.company.isNotBlank()) sb.append("ORG:").append(escape(c.company)).append("\r\n")
+            for (p in c.phones) {
+                sb.append("TEL;TYPE=").append(typeOf(p.label)).append(':').append(p.number.trim()).append("\r\n")
+            }
+            for (e in c.emails) sb.append("EMAIL;TYPE=INTERNET:").append(e.address.trim()).append("\r\n")
+            if (c.note.isNotBlank()) sb.append("NOTE:").append(escape(c.note)).append("\r\n")
+            sb.append("END:VCARD\r\n")
+        }
+        return sb.toString()
+    }
+
+    private fun typeOf(label: String): String {
+        val l = label.lowercase()
+        return when {
+            l.contains("home") -> "HOME"
+            l.contains("work") -> "WORK"
+            l.contains("main") || l.contains("other") -> "VOICE"
+            else -> "CELL"
+        }
+    }
+
+    private fun escape(s: String): String =
+        s.replace("\\", "\\\\").replace("\r\n", "\\n").replace("\n", "\\n").replace(",", "\\,").replace(";", "\\;")
 
     private fun labelOf(params: List<String>): String {
         val all = params.joinToString(",")

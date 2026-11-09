@@ -19,6 +19,14 @@ object AppSettings {
         private set
     var hideNoNumber by mutableStateOf(false)
         private set
+    var sortBy by mutableIntStateOf(0)
+        private set
+    var nameFormat by mutableIntStateOf(0)
+        private set
+    var showFavorites by mutableStateOf(false)
+        private set
+    var showFrequent by mutableStateOf(false)
+        private set
 
     fun init(context: Context) {
         if (prefs != null) return
@@ -28,6 +36,10 @@ object AppSettings {
         defaultSim = p.getString("default_sim", "").orEmpty()
         roamingAssist = p.getBoolean("roaming_assist", true)
         hideNoNumber = p.getBoolean("hide_no_number", false)
+        sortBy = p.getInt("sort_by", 0)
+        nameFormat = p.getInt("name_format", 0)
+        showFavorites = p.getBoolean("show_favorites", false)
+        showFrequent = p.getBoolean("show_frequent", false)
     }
 
     private fun edit(block: SharedPreferences.Editor.() -> Unit) {
@@ -54,5 +66,25 @@ object AppSettings {
     fun changeHideNoNumber(value: Boolean) {
         hideNoNumber = value
         edit { putBoolean("hide_no_number", value) }
+    }
+
+    fun changeSortBy(value: Int) {
+        sortBy = value
+        edit { putInt("sort_by", value) }
+    }
+
+    fun changeNameFormat(value: Int) {
+        nameFormat = value
+        edit { putInt("name_format", value) }
+    }
+
+    fun changeShowFavorites(value: Boolean) {
+        showFavorites = value
+        edit { putBoolean("show_favorites", value) }
+    }
+
+    fun changeShowFrequent(value: Boolean) {
+        showFrequent = value
+        edit { putBoolean("show_frequent", value) }
     }
 }

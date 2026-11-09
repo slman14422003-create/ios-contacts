@@ -152,18 +152,23 @@ fun GlassBox(
     }
 }
 
-fun Modifier.iosRow(onClick: () -> Unit): Modifier = composed {
+fun Modifier.iosRow(onClick: () -> Unit): Modifier = iosRow(null, onClick)
+
+fun Modifier.iosRow(onLongClick: (() -> Unit)?, onClick: () -> Unit): Modifier = composed {
     var pressed by remember { mutableStateOf(false) }
     val tint = Ios.colors.fill
+    val longPress: ((androidx.compose.ui.geometry.Offset) -> Unit)? =
+        onLongClick?.let { cb -> { _: androidx.compose.ui.geometry.Offset -> cb() } }
     this
         .drawBehind { if (pressed) drawRect(tint) }
-        .pointerInput(onClick) {
+        .pointerInput(onClick, onLongClick) {
             detectTapGestures(
                 onPress = {
                     pressed = true
                     tryAwaitRelease()
                     pressed = false
                 },
+                onLongPress = longPress,
                 onTap = { onClick() },
             )
         }

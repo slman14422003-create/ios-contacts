@@ -20,9 +20,13 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import com.iosphone.app.ui.contacts.ContactDetailScreen
 import com.iosphone.app.ui.contacts.ContactEditorScreen
+import com.iosphone.app.ui.contacts.DuplicatesScreen
+import com.iosphone.app.ui.contacts.SettingsScreen
 
 sealed interface Route {
     data class ContactDetail(val id: Long) : Route
+    data object Settings : Route
+    data object Duplicates : Route
     data class Editor(
         val id: Long?,
         val number: String?,
@@ -86,6 +90,8 @@ fun RouteLayer(nav: Nav, modifier: Modifier = Modifier) {
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) {
                 when (route) {
                     is Route.ContactDetail -> ContactDetailScreen(route.id)
+                    is Route.Settings -> SettingsScreen()
+                    is Route.Duplicates -> DuplicatesScreen()
                     is Route.Editor -> ContactEditorScreen(
                         route.id,
                         route.number,

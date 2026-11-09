@@ -127,6 +127,64 @@ object ContactsWriter {
         }.getOrDefault(false)
     }
 
+    /** Deletes many contacts in batches. Returns how many were sent for deletion. */
+    suspend fun deleteMany(context: Context, ids: Collection<Long>): Int = withContext(Dispatchers.IO) {
+        var done = 0
+        for (chunk in ids.chunked(100)) {
+            val ok = runCatching {
+                val ops = ArrayList<ContentProviderOperation>()
+                for (id in chunk) {
+                    ops.add(
+                        ContentProviderOperation.newDelete(
+                            ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id),
+                        ).build(),
+                    )
+                }
+                context.contentResolver.applyBatch(ContactsContract.AUTHORITY, ops)
+                true
+            }.getOrDefault(false)
+            if (ok) done += chunk.size
+        }
+        done
+    }
+
+    /** Joins the cards into one contact without losing any data (keep-together aggregation). */
+    suspend fun merge(context: Context, ids: List<Long>): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            if (ids.size < 2) return@runCatching false
+            val resolver = context.contentResolver
+            val raws = ArrayList<Long>()
+            for (chunk in ids.chunked(50)) {
+                val marks = chunk.joinToString(",") { "?" }
+                resolver.query(
+                    ContactsContract.RawContacts.CONTENT_URI,
+                    arrayOf(ContactsContract.RawContacts._ID),
+                    ContactsContract.RawContacts.CONTACT_ID + " IN (" + marks + ") AND " +
+                        ContactsContract.RawContacts.DELETED + "=0",
+                    chunk.map { it.toString() }.toTypedArray(),
+                    null,
+                )?.use { c -> while (c.moveToNext()) raws.add(c.getLong(0)) }
+            }
+            if (raws.size < 2) return@runCatching false
+            val anchor = raws.first()
+            val ops = ArrayList<ContentProviderOperation>()
+            for (other in raws.drop(1)) {
+                ops.add(
+                    ContentProviderOperation.newUpdate(ContactsContract.AggregationExceptions.CONTENT_URI)
+                        .withValue(
+                            ContactsContract.AggregationExceptions.TYPE,
+                            ContactsContract.AggregationExceptions.TYPE_KEEP_TOGETHER,
+                        )
+                        .withValue(ContactsContract.AggregationExceptions.RAW_CONTACT_ID1, anchor)
+                        .withValue(ContactsContract.AggregationExceptions.RAW_CONTACT_ID2, other)
+                        .build(),
+                )
+            }
+            resolver.applyBatch(ContactsContract.AUTHORITY, ops)
+            true
+        }.getOrDefault(false)
+    }
+
     suspend fun setStarred(context: Context, id: Long, starred: Boolean): Boolean = withContext(Dispatchers.IO) {
         runCatching {
             val values = ContentValues().apply { put(ContactsContract.Contacts.STARRED, if (starred) 1 else 0) }
