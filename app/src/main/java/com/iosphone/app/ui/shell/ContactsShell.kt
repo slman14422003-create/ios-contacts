@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.BlurEffect
@@ -47,7 +48,9 @@ import com.iosphone.app.ui.common.Nav
 import com.iosphone.app.ui.common.RequestPermissionsOnce
 import com.iosphone.app.ui.common.RouteLayer
 import com.iosphone.app.ui.common.SimPickerHost
+import com.iosphone.app.ui.contacts.ContactSelection
 import com.iosphone.app.ui.contacts.ContactsScreen
+import com.iosphone.app.ui.contacts.SelectionBar
 import com.iosphone.app.ui.theme.Ios
 
 @Composable
@@ -75,6 +78,7 @@ fun ContactsShell(
     val pushed by animateFloatAsState(if (nav.stack.isEmpty()) 0f else 1f, tween(Motion.PushMs, easing = Motion.PushEase), label = "pushed")
     val sign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     var query by rememberSaveable { mutableStateOf("") }
+    val selection = remember { ContactSelection() }
     val canRead = context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
     val canWrite = context.checkSelfPermission(Manifest.permission.WRITE_CONTACTS) == PackageManager.PERMISSION_GRANTED
     val tick = data.version + data.resumeCount
@@ -139,18 +143,27 @@ fun ContactsShell(
                     Modifier.fillMaxSize().graphicsLayer {
                         renderEffect = if (sheetBlur > 0.5f) BlurEffect(sheetBlur, sheetBlur, TileMode.Clamp) else null
                     },
-                ) { ContactsScreen(query, onPick) }
+                ) { ContactsScreen(query, onPick, selection) }
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = sheetDim / Motion.MenuDim }.background(Color.Black.copy(alpha = Motion.MenuDim)))
-                GlassSearchField(
-                    value = query,
-                    onChange = { query = it },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .imePadding()
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
-                )
+                Crossfade(
+                    targetState = selection.active,
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    label = "bottomBar",
+                ) { selecting ->
+                    if (selecting) {
+                        SelectionBar(selection)
+                    } else {
+                        GlassSearchField(
+                            value = query,
+                            onChange = { query = it },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .imePadding()
+                                .padding(horizontal = 20.dp, vertical = 10.dp),
+                        )
+                    }
+                }
             }
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = pushed * Motion.PushDim }.background(Color.Black))
             EdgeScrims(if (nav.stack.isNotEmpty() && !colors.dark) colors.grouped else colors.background)
