@@ -73,4 +73,13 @@
     <string name="merge_all">Merge All (%1$d)</string>
     <string name="merged_n">Merged %1$d groups</string>
     <string name="call_log_needed">Call log access is needed to show frequently contacted people</string>
+    <string name="copied">Copied</string>
+    <string name="copy_number">Copy Number</string>
+    <string name="copy_name">Copy Name</string>
+    <string name="copy_email">Copy Email</string>
+    <string name="copy_contact">Copy Contact</string>
+    <string name="copy_x">Copy %1$s</string>
+    <string name="clip_number_title">Number on clipboard</string>
+    <string name="clip_save">Save</string>
+    <string name="select_action">Select</string>
 </resources>

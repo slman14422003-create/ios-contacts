@@ -34,6 +34,7 @@ class ContactsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         AppSettings.init(this)
         Transitions.install(this)
+        com.iosphone.app.util.SmoothDisplay.apply(this)
         AppData.warm(this)
         enableEdgeToEdge()
         window.isNavigationBarContrastEnforced = false

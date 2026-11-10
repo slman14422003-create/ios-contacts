@@ -53,6 +53,13 @@ import com.iosphone.app.ui.theme.Ios
 import com.iosphone.app.ui.theme.IosType
 import com.iosphone.app.util.PhoneFormat
 import kotlinx.coroutines.launch
+import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.platform.LocalView
+import com.iosphone.app.ui.common.QuickMenu
+import com.iosphone.app.util.QuickCopy
 
 @Composable
 fun ContactDetailScreen(id: Long) {
@@ -74,6 +81,7 @@ fun ContactDetailScreen(id: Long) {
     ContactDetailContent(contact)
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ContactDetailContent(contact: Contact) {
     val colors = Ios.colors
@@ -86,6 +94,9 @@ private fun ContactDetailContent(contact: Contact) {
     val screenBg = if (colors.dark) colors.background else colors.grouped
     val cardShape = RoundedCornerShape(22.dp)
     val phoneInstalled = androidx.compose.runtime.remember { com.iosphone.app.telecom.PhoneLink.installed(context) }
+    val view = LocalView.current
+    var nameMenu by remember { mutableStateOf(false) }
+    val nameSource = remember { MutableInteractionSource() }
 
     Column(Modifier.fillMaxSize().background(screenBg).verticalScroll(rememberScrollState()).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -99,8 +110,19 @@ private fun ContactDetailContent(contact: Contact) {
             BasicText(
                 contact.name,
                 style = IosType.largeTitle.copy(color = colors.label, textAlign = TextAlign.Center),
-                modifier = Modifier.padding(horizontal = 24.dp),
+                modifier = Modifier
+                    .padding(horizontal = 24.dp)
+                    .combinedClickable(
+                        interactionSource = nameSource,
+                        indication = null,
+                        onClick = {},
+                        onLongClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            nameMenu = true
+                        },
+                    ),
             )
+            QuickMenu(expanded = nameMenu, onDismiss = { nameMenu = false }, contact = contact, number = null)
             if (contact.company.isNotEmpty()) {
                 BasicText(
                     contact.company,
@@ -132,7 +154,13 @@ private fun ContactDetailContent(contact: Contact) {
             Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(cardShape).background(colors.card)) {
                 contact.phones.forEachIndexed { index, phone ->
                     Row(
-                        Modifier.fillMaxWidth().clickable { call(phone.number) }.padding(horizontal = 16.dp, vertical = 12.dp),
+                        Modifier.fillMaxWidth().combinedClickable(
+                            onClick = { call(phone.number) },
+                            onLongClick = {
+                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                QuickCopy.number(context, phone.number)
+                            },
+                        ).padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
@@ -165,11 +193,17 @@ private fun ContactDetailContent(contact: Contact) {
             Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(cardShape).background(colors.card)) {
                 contact.emails.forEachIndexed { index, email ->
                     Column(
-                        Modifier.fillMaxWidth().clickable {
-                            runCatching {
-                                context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + email.address)))
-                            }
-                        }.padding(horizontal = 16.dp, vertical = 12.dp),
+                        Modifier.fillMaxWidth().combinedClickable(
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + email.address)))
+                                }
+                            },
+                            onLongClick = {
+                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                QuickCopy.text(context, email.address)
+                            },
+                        ).padding(horizontal = 16.dp, vertical = 12.dp),
                     ) {
                         BasicText(email.label, style = IosType.footnote.copy(color = colors.secondaryLabel))
                         BasicText(email.address, style = IosType.body.copy(color = if (colors.dark) colors.label else colors.tint))
@@ -180,7 +214,17 @@ private fun ContactDetailContent(contact: Contact) {
             Spacer(Modifier.height(12.dp))
         }
         if (contact.note.isNotEmpty()) {
-            Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(cardShape).background(colors.card).padding(16.dp)) {
+            Column(
+                Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(cardShape).background(colors.card)
+                    .combinedClickable(
+                        onClick = {},
+                        onLongClick = {
+                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            QuickCopy.text(context, contact.note)
+                        },
+                    )
+                    .padding(16.dp),
+            ) {
                 BasicText(stringResource(R.string.notes), style = IosType.footnote.copy(color = colors.secondaryLabel))
                 BasicText(contact.note, style = IosType.body.copy(color = colors.label))
             }

@@ -102,6 +102,13 @@ import com.iosphone.app.data.AppSettings
 import com.iosphone.app.data.FrequentContacts
 import com.iosphone.app.ui.common.GlassTextButton
 import java.text.Collator
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.ui.unit.IntOffset
+import com.iosphone.app.ui.common.MenuItem
+import com.iosphone.app.ui.common.QuickMenu
+import com.iosphone.app.ui.common.rememberClipboardNumber
+import com.iosphone.app.ui.theme.ltr
+import com.iosphone.app.util.PhoneFormat
 
 private const val ArabicOrder = "ابتثجحخدذرزسشصضطظعغفقكلمنهوي"
 
@@ -189,7 +196,7 @@ private fun ContactList(query: String, onPick: ((Contact) -> Unit)?, selection: 
         frequentIds = if (showFrequent) FrequentContacts.load(context, data) else emptyList()
     }
     val frequent = remember(frequentIds, all, query) {
-        if (query.isBlank()) frequentIds.mapNotNull { id -> all.firstOrNull { it.id == id } } else emptyList()
+        if (query.isBlank()) frequentIds.mapNotNull { id -> data.contactById(id) } else emptyList()
     }
     val topSections = remember(favorites, frequent) {
         buildList {
@@ -198,9 +205,14 @@ private fun ContactList(query: String, onPick: ((Contact) -> Unit)?, selection: 
         }
     }
     val topCount = topSections.sumOf { 1 + it.people.size }
-    val indexMap = remember(sections, topCount) {
+    val clipNumber = rememberClipboardNumber()
+    var clipDismissed by remember { mutableStateOf<String?>(null) }
+    val showClip = onPick == null && !selection.active && query.isBlank() && clipNumber != null &&
+        clipNumber != clipDismissed && data.loaded && data.contactFor(clipNumber) == null
+    val extraTop = if (showClip) 1 else 0
+    val indexMap = remember(sections, topCount, extraTop) {
         val map = LinkedHashMap<String, Int>()
-        var i = 1 + topCount
+        var i = 1 + topCount + extraTop
         for ((letter, people) in sections) {
             map[letter] = i
             i += (if (letter.isEmpty()) 0 else 1) + people.size
@@ -274,12 +286,21 @@ private fun ContactList(query: String, onPick: ((Contact) -> Unit)?, selection: 
                     )
                 }
             }
+            if (showClip && clipNumber != null) {
+                item(key = "clip", contentType = "clip") {
+                    ClipNumberRow(
+                        clipNumber,
+                        onSave = { nav.push(Route.Editor(null, clipNumber)) },
+                        onDismiss = { clipDismissed = clipNumber },
+                    )
+                }
+            }
             for (section in topSections) {
                 stickyHeader(key = "t_" + section.key, contentType = "header") {
                     SectionHeader(stringResource(section.titleRes))
                 }
                 items(section.people, key = { section.key + "_" + it.id }, contentType = { "contact" }) { c ->
-                    ListRow(c, rowEndInset, selection, onPick)
+                    ListRow(c, rowEndInset, selection, onPick, Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = rowPlacement))
                 }
             }
             for ((letter, people) in sections) {
@@ -287,7 +308,7 @@ private fun ContactList(query: String, onPick: ((Contact) -> Unit)?, selection: 
                     stickyHeader(key = "h_$letter", contentType = "header") { SectionHeader(letter) }
                 }
                 items(people, key = { it.id }, contentType = { "contact" }) { c ->
-                    ListRow(c, rowEndInset, selection, onPick)
+                    ListRow(c, rowEndInset, selection, onPick, Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = rowPlacement))
                 }
             }
             if (filtered.isEmpty() && data.loaded) {
@@ -329,26 +350,71 @@ private fun ContactList(query: String, onPick: ((Contact) -> Unit)?, selection: 
     }
 }
 
+private val rowPlacement = spring<IntOffset>(dampingRatio = 1f, stiffness = 700f, visibilityThreshold = IntOffset.VisibilityThreshold)
+
 @Composable
-private fun ListRow(c: Contact, endInset: Dp, selection: ContactSelection, onPick: ((Contact) -> Unit)?) {
+private fun ListRow(c: Contact, endInset: Dp, selection: ContactSelection, onPick: ((Contact) -> Unit)?, modifier: Modifier = Modifier) {
     val nav = LocalNav.current
     val view = LocalView.current
+    var menu by remember { mutableStateOf(false) }
+    val selectLabel = stringResource(R.string.select_action)
     val handleLong: () -> Unit = {
         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        if (selection.active) selection.toggle(c.id) else selection.start(c.id)
+        if (selection.active) selection.toggle(c.id) else menu = true
     }
-    ContactRow(
-        c,
-        endInset = endInset,
-        selecting = selection.active,
-        selected = c.id in selection.ids,
-        onLongClick = if (onPick == null) handleLong else null,
-    ) {
-        when {
-            selection.active -> selection.toggle(c.id)
-            onPick != null -> onPick(c)
-            else -> nav.push(Route.ContactDetail(c.id))
+    Box(modifier.fillMaxWidth()) {
+        ContactRow(
+            c,
+            endInset = endInset,
+            selecting = selection.active,
+            selected = c.id in selection.ids,
+            onLongClick = handleLong,
+        ) {
+            when {
+                selection.active -> selection.toggle(c.id)
+                onPick != null -> onPick(c)
+                else -> nav.push(Route.ContactDetail(c.id))
+            }
         }
+        QuickMenu(
+            expanded = menu,
+            onDismiss = { menu = false },
+            contact = c,
+            number = null,
+            extra = if (onPick == null) {
+                listOf(MenuItem(selectLabel, icon = Icons.Filled.Check) { selection.start(c.id) })
+            } else {
+                emptyList()
+            },
+        )
+    }
+}
+
+@Composable
+private fun ClipNumberRow(number: String, onSave: () -> Unit, onDismiss: () -> Unit) {
+    val colors = Ios.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(colors.card)
+            .iosRow(onSave)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            BasicText(stringResource(R.string.clip_number_title), style = IosType.footnote.copy(color = colors.secondaryLabel))
+            BasicText(PhoneFormat.format(number), style = IosType.body.copy(color = colors.label).ltr(), maxLines = 1)
+        }
+        BasicText(stringResource(R.string.clip_save), style = IosType.body.copy(color = colors.tint, fontWeight = FontWeight.SemiBold))
+        Spacer(Modifier.width(12.dp))
+        Image(
+            Icons.Filled.Close,
+            null,
+            Modifier.size(20.dp).clip(CircleShape).clickable(onClick = onDismiss),
+            colorFilter = ColorFilter.tint(colors.secondaryLabel),
+        )
     }
 }
 
