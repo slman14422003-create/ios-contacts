@@ -73,4 +73,5 @@
     <string name="merge_all">دمج الكل (%1$d)</string>
     <string name="merged_n">تم دمج %1$d مجموعة</string>
     <string name="call_log_needed">يلزم الوصول إلى سجل المكالمات لعرض الأكثر تواصلاً</string>
+    <string name="call_action">اتصال</string>
 </resources>

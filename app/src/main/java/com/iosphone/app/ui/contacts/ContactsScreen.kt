@@ -98,6 +98,8 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.ui.platform.LocalContext
 import com.iosphone.app.data.AppSettings
 import com.iosphone.app.data.FrequentContacts
@@ -359,6 +361,10 @@ private fun ListRow(c: Contact, endInset: Dp, selection: ContactSelection, onPic
     val view = LocalView.current
     var menu by remember { mutableStateOf(false) }
     val selectLabel = stringResource(R.string.select_action)
+    val callLabel = stringResource(R.string.call_action)
+    val messageLabel = stringResource(R.string.send_message)
+    val ctx = LocalContext.current
+    val callNumber = com.iosphone.app.ui.common.rememberCaller()
     val handleLong: () -> Unit = {
         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         if (selection.active) selection.toggle(c.id) else menu = true
@@ -382,10 +388,13 @@ private fun ListRow(c: Contact, endInset: Dp, selection: ContactSelection, onPic
             onDismiss = { menu = false },
             contact = c,
             number = null,
-            extra = if (onPick == null) {
-                listOf(MenuItem(selectLabel, icon = Icons.Filled.Check) { selection.start(c.id) })
-            } else {
-                emptyList()
+            extra = buildList {
+                val first = c.phones.firstOrNull()?.number
+                if (onPick == null && first != null) {
+                    add(MenuItem(callLabel, icon = Icons.Filled.Call) { callNumber(first) })
+                    add(MenuItem(messageLabel, icon = Icons.Filled.ChatBubble) { com.iosphone.app.telecom.Messaging.open(ctx, first) })
+                }
+                if (onPick == null) add(MenuItem(selectLabel, icon = Icons.Filled.Check) { selection.start(c.id) })
             },
         )
     }

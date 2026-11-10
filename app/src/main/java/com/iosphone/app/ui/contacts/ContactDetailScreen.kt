@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.Star
@@ -58,6 +59,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.platform.LocalView
+import com.iosphone.app.ui.common.MenuItem
 import com.iosphone.app.ui.common.QuickMenu
 import com.iosphone.app.util.QuickCopy
 
@@ -96,6 +98,9 @@ private fun ContactDetailContent(contact: Contact) {
     val phoneInstalled = androidx.compose.runtime.remember { com.iosphone.app.telecom.PhoneLink.installed(context) }
     val view = LocalView.current
     var nameMenu by remember { mutableStateOf(false) }
+    var phoneMenu by remember { mutableStateOf(-1) }
+    var emailMenu by remember { mutableStateOf(-1) }
+    var noteMenu by remember { mutableStateOf(false) }
     val nameSource = remember { MutableInteractionSource() }
 
     Column(Modifier.fillMaxSize().background(screenBg).verticalScroll(rememberScrollState()).statusBarsPadding()) {
@@ -158,11 +163,23 @@ private fun ContactDetailContent(contact: Contact) {
                             onClick = { call(phone.number) },
                             onLongClick = {
                                 view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                QuickCopy.number(context, phone.number)
+                                phoneMenu = index
                             },
                         ).padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        QuickMenu(
+                            expanded = phoneMenu == index,
+                            onDismiss = { phoneMenu = -1 },
+                            contact = null,
+                            number = phone.number,
+                            extra = listOf(
+                                MenuItem(stringResource(R.string.call_action), icon = Icons.Filled.Call) { call(phone.number) },
+                                MenuItem(stringResource(R.string.send_message), icon = Icons.Filled.ChatBubble) {
+                                    com.iosphone.app.telecom.Messaging.open(context, phone.number)
+                                },
+                            ),
+                        )
                         Column(Modifier.weight(1f)) {
                             BasicText(labelText(phone.label), style = IosType.footnote.copy(color = colors.secondaryLabel))
                             BasicText(
@@ -201,10 +218,23 @@ private fun ContactDetailContent(contact: Contact) {
                             },
                             onLongClick = {
                                 view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                QuickCopy.text(context, email.address)
+                                emailMenu = index
                             },
                         ).padding(horizontal = 16.dp, vertical = 12.dp),
                     ) {
+                        com.iosphone.app.ui.common.GlassMenu(
+                            expanded = emailMenu == index,
+                            onDismiss = { emailMenu = -1 },
+                            width = 230.dp,
+                            positionProvider = com.iosphone.app.ui.common.ClampedBelowProvider(
+                                with(androidx.compose.ui.platform.LocalDensity.current) { 6.dp.roundToPx() },
+                            ),
+                            items = listOf(
+                                MenuItem(stringResource(R.string.copy_email), icon = Icons.Filled.ContentCopy) {
+                                    QuickCopy.text(context, email.address)
+                                },
+                            ),
+                        )
                         BasicText(email.label, style = IosType.footnote.copy(color = colors.secondaryLabel))
                         BasicText(email.address, style = IosType.body.copy(color = if (colors.dark) colors.label else colors.tint))
                     }
