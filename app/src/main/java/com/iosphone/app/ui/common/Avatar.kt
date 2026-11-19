@@ -35,7 +35,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private object AvatarCache {
-    private val cache = LruCache<String, ImageBitmap>(96)
+    private val cache = object : LruCache<String, ImageBitmap>((Runtime.getRuntime().maxMemory() / 16).toInt().coerceIn(4 shl 20, 32 shl 20)) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height * 4
+    }
     fun get(key: String?): ImageBitmap? = if (key == null) null else cache.get(key)
     fun put(key: String, value: ImageBitmap) {
         cache.put(key, value)

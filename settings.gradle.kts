@@ -14,4 +14,6 @@ dependencyResolutionManagement {
 }
 rootProject.name = "IosContacts"
 include(":app")
+include(":core")
 include(":blurview")
+include(":benchmark")

@@ -127,6 +127,7 @@ fun IosTheme(syncSystemBars: Boolean = false, content: @Composable () -> Unit) {
                 SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
             }
             activity?.enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+            activity?.let { com.iosuite.core.WindowBg.applyColor(it, dark) }
         }
     }
     CompositionLocalProvider(LocalIosColors provides colors, content = content)

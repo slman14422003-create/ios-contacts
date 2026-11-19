@@ -45,6 +45,24 @@ class AppData {
     private var idIndex: Map<Long, Contact> = emptyMap()
     private var lastRefresh = 0L
     private var grantMask = -1
+    @Volatile private var benchSeeded = false
+
+    /** Macrobenchmark only: a synthetic contact list that no refresh overwrites. */
+    fun seedBenchmark(n: Int) {
+        benchSeeded = true
+        val c = List(n) { i ->
+            Contact(
+                i + 1L, null, "Contact %04d".format(i), "Contact", "%04d".format(i), "", i % 11 == 0, null, null,
+                listOf(ContactPhone("+96655%07d".format(i), "mobile")), emptyList(), "",
+            )
+        }
+        val map = HashMap<String, Contact>()
+        for (ct in c) for (p in ct.phones) map.putIfAbsent(PhoneFormat.key(p.number), ct)
+        index = map
+        idIndex = c.associateBy { it.id }
+        contacts = c
+        loaded = true
+    }
 
     fun invalidate() {
         version++
@@ -62,6 +80,7 @@ class AppData {
     }
 
     suspend fun refresh(context: Context) = lock.withLock {
+        if (benchSeeded) return@withLock
         grantMask = grantMask(context)
         val canContacts = granted(context, Manifest.permission.READ_CONTACTS)
         val c = if (canContacts) {
@@ -131,7 +150,7 @@ fun rememberAppData(): AppData {
         val observer = object : ContentObserver(handler) {
             override fun onChange(selfChange: Boolean) {
                 handler.removeCallbacks(pending)
-                handler.postDelayed(pending, 500)
+                handler.postDelayed(pending, 300)
             }
         }
         val resolver = context.contentResolver

@@ -6,4 +6,15 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
+
+    <!-- Opaque suite window colour (core), replaced at runtime by the app's own light/dark choice. -->
+    <style name="Theme.IosContacts.Main" parent="Theme.IosContacts">
+        <item name="android:windowBackground">@color/ios_window_bg</item>
+    </style>
+
+    <style name="Theme.IosContacts.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/ios_window_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_contacts_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.IosContacts.Main</item>
+    </style>
 </resources>

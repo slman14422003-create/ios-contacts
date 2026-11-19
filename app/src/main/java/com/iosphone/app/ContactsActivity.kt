@@ -11,6 +11,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.iosphone.app.data.AppData
@@ -30,26 +35,56 @@ class ContactsActivity : ComponentActivity() {
         super.attachBaseContext(LocaleHelper.wrap(newBase))
     }
 
+    private val splashGate = com.iosuite.core.SplashGate()
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         AppSettings.init(this)
+        splashGate.install(this)
+        super.onCreate(savedInstanceState)
+        com.iosuite.core.WindowBg.apply(this, AppSettings.appearance)
         Transitions.install(this)
         com.iosphone.app.util.SmoothDisplay.apply(this)
+        com.iosuite.core.Jank.attach(this, "Contacts")
         AppData.warm(this)
+        if (BuildConfig.BENCH) runBenchHooks()
+        lifecycleScope.launch {
+            snapshotFlow { AppData.shared.loaded }.first { it }
+            splashGate.release()
+        }
         enableEdgeToEdge()
         window.isNavigationBarContrastEnforced = false
         pick = ContactIntents.pickKind(intent)
         returnToCaller = intent.getBooleanExtra(Transitions.EXTRA_RETURN, false)
-        if (savedInstanceState == null) request = ContactIntents.parse(intent)
+        if (savedInstanceState == null) {
+            request = ContactIntents.parse(intent)
+            if (request != null) com.iosuite.core.HeroHost.accept(intent)
+        }
         setContent {
             IosTheme(syncSystemBars = true) {
-                ContactsShell(
-                    request = request,
-                    onRequestHandled = { request = null },
-                    onPick = pick?.let { kind -> { contact: Contact -> deliver(contact, kind) } },
-                    returnToCaller = returnToCaller,
-                    onClose = { finish() },
-                )
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                    ContactsShell(
+                        request = request,
+                        onRequestHandled = { request = null },
+                        onPick = pick?.let { kind -> { contact: Contact -> deliver(contact, kind) } },
+                        returnToCaller = returnToCaller,
+                        onClose = { finish() },
+                    )
+                    val hero = com.iosuite.core.HeroHost.landing?.hero
+                    val colors = com.iosphone.app.ui.theme.Ios.colors
+                    com.iosuite.core.HeroHost.Overlay(
+                        avatar = { sz -> com.iosphone.app.ui.common.Avatar(hero?.name.orEmpty(), hero?.photo, sz) },
+                        name = { n ->
+                            androidx.compose.foundation.text.BasicText(
+                                n,
+                                style = com.iosphone.app.ui.theme.IosType.largeTitle.copy(
+                                    color = colors.label,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                ),
+                            )
+                        },
+                    )
+                }
+                com.iosuite.core.ReportFullyDrawnWhen(AppData.shared.loaded)
             }
         }
     }
@@ -60,11 +95,33 @@ class ContactsActivity : ComponentActivity() {
         pick = ContactIntents.pickKind(intent)
         returnToCaller = intent.getBooleanExtra(Transitions.EXTRA_RETURN, false)
         request = ContactIntents.parse(intent)
+        if (request != null) com.iosuite.core.HeroHost.accept(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        com.iosuite.core.ContactCache.get(this).syncAsync()
     }
 
     override fun onStop() {
         returnToCaller = false
+        com.iosuite.core.WindowBg.persistSplash(this, AppSettings.appearance)
         super.onStop()
+    }
+
+    /** Macrobenchmark only (benchmark build type): seeded contacts, and a programmatic hop to the Messages app. */
+    private fun runBenchHooks() {
+        val items = intent.getIntExtra("bench_items", 0)
+        if (items > 0) AppData.shared.seedBenchmark(items)
+        if (intent.getStringExtra("bench_action") == "open_peer") {
+            lifecycleScope.launch {
+                kotlinx.coroutines.delay(900)
+                com.iosphone.app.telecom.Messaging.open(
+                    this@ContactsActivity, "5550100", null,
+                    com.iosuite.core.Hero("Benchmark", null, com.iosuite.core.HeroRect(60, 320, 160, 160), null)
+                )
+            }
+        }
     }
 
     override fun finish() {

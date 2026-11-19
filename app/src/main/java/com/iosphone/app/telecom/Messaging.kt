@@ -16,13 +16,16 @@ object Messaging {
         true
     }.getOrDefault(false)
 
-    fun open(context: Context, number: String, body: String? = null) {
+    fun open(context: Context, number: String, body: String? = null, hero: com.iosuite.core.Hero? = null) {
         val intent = Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (!body.isNullOrEmpty()) intent.putExtra("sms_body", body)
-        if (installed(context)) intent.setPackage(PACKAGE)
+        val isInstalled = installed(context)
+        if (isInstalled) intent.setPackage(PACKAGE)
         intent.putExtra(Transitions.EXTRA_RETURN, true)
-        if (!Transitions.start(context, intent) && intent.`package` != null) {
+        // Messages installed: shared-element hop (photo + name). Otherwise the regular push to the system SMS app.
+        val ok = if (isInstalled) Transitions.startHero(context, intent, hero) else Transitions.start(context, intent)
+        if (!ok && intent.`package` != null) {
             intent.setPackage(null)
             Transitions.start(context, intent)
         }

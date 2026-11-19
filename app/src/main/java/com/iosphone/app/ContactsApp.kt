@@ -17,6 +17,8 @@ class ContactsApp : Application() {
     override fun onCreate() {
         super.onCreate()
         AppSettings.init(this)
+        com.iosuite.core.SuiteNotif.ensureGroup(this)
+        com.iosuite.core.ContactCache.get(this).watch()
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching {

@@ -7,3 +7,5 @@ HSPLandroidx/compose/animation/**->**(**)**
 HSPLandroidx/lifecycle/**->**(**)**
 HSPLandroidx/activity/**->**(**)**
 HSPLeightbitlab/com/blurview/**->**(**)**
+HSPLcom/iosuite/core/**->**(**)**
+Lcom/iosuite/core/**;

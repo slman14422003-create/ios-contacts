@@ -17,16 +17,16 @@ object PhoneLink {
         true
     }.getOrDefault(false)
 
-    private fun launch(context: Context, intent: Intent) {
+    private fun launch(context: Context, intent: Intent, hero: com.iosuite.core.Hero? = null) {
         intent.setPackage(PACKAGE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(Transitions.EXTRA_RETURN, true)
-        Transitions.start(context, intent)
+        Transitions.startHero(context, intent, hero)
     }
 
     fun openRecordings(context: Context, contactId: Long) {
         launch(context, Intent(ACTION_RECORDINGS).putExtra("contact_id", contactId))
     }
 
-    fun openCallInfo(context: Context, number: String) {
-        launch(context, Intent(ACTION_CALL_INFO).putExtra("number", number))
+    fun openCallInfo(context: Context, number: String, hero: com.iosuite.core.Hero? = null) {
+        launch(context, Intent(ACTION_CALL_INFO).putExtra("number", number), hero)
     }
 }

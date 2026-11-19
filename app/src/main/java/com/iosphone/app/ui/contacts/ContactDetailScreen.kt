@@ -1,5 +1,7 @@
 package com.iosphone.app.ui.contacts
 
+import com.iosuite.core.heroAnchor as com_heroAnchor
+import com.iosuite.core.heroTarget as com_heroTarget
 import com.iosphone.app.ui.theme.ltr
 import android.content.Intent
 import android.net.Uri
@@ -97,6 +99,9 @@ private fun ContactDetailContent(contact: Contact) {
     val cardShape = RoundedCornerShape(22.dp)
     val phoneInstalled = androidx.compose.runtime.remember { com.iosphone.app.telecom.PhoneLink.installed(context) }
     val view = LocalView.current
+    val heroAvatar = com.iosuite.core.rememberHeroAnchor()
+    val heroName = com.iosuite.core.rememberHeroAnchor()
+    val flight = { com.iosuite.core.heroOf(contact.name, contact.photoUri ?: contact.thumbUri, heroAvatar, heroName) }
     var nameMenu by remember { mutableStateOf(false) }
     var phoneMenu by remember { mutableStateOf(-1) }
     var emailMenu by remember { mutableStateOf(-1) }
@@ -110,13 +115,18 @@ private fun ContactDetailContent(contact: Contact) {
             GlassTextButton(stringResource(R.string.edit), onClick = { nav.push(Route.Editor(contact.id, null)) })
         }
         Column(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Avatar(contact.name, contact.photoUri ?: contact.thumbUri, 160.dp)
+            Avatar(
+                contact.name, contact.photoUri ?: contact.thumbUri, 160.dp,
+                Modifier.com_heroAnchor(heroAvatar).com_heroTarget(false),
+            )
             Spacer(Modifier.height(14.dp))
             BasicText(
                 contact.name,
                 style = IosType.largeTitle.copy(color = colors.label, textAlign = TextAlign.Center),
                 modifier = Modifier
                     .padding(horizontal = 24.dp)
+                    .com_heroAnchor(heroName)
+                    .com_heroTarget(true)
                     .combinedClickable(
                         interactionSource = nameSource,
                         indication = null,
@@ -141,7 +151,7 @@ private fun ContactDetailContent(contact: Contact) {
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             ActionCircle(IosIcons.Message, first != null) {
-                com.iosphone.app.telecom.Messaging.open(context, first!!.number)
+                com.iosphone.app.telecom.Messaging.open(context, first!!.number, hero = flight())
             }
             ActionCircle(IosIcons.Phone, first != null) { call(first!!.number) }
             if (phoneInstalled) {
@@ -176,7 +186,7 @@ private fun ContactDetailContent(contact: Contact) {
                             extra = listOf(
                                 MenuItem(stringResource(R.string.call_action), icon = Icons.Filled.Call) { call(phone.number) },
                                 MenuItem(stringResource(R.string.send_message), icon = Icons.Filled.ChatBubble) {
-                                    com.iosphone.app.telecom.Messaging.open(context, phone.number)
+                                    com.iosphone.app.telecom.Messaging.open(context, phone.number, hero = flight())
                                 },
                             ),
                         )
@@ -263,7 +273,7 @@ private fun ContactDetailContent(contact: Contact) {
         Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(cardShape).background(colors.card)) {
             if (first != null) {
                 ActionRow(stringResource(R.string.send_message)) {
-                    com.iosphone.app.telecom.Messaging.open(context, first.number)
+                    com.iosphone.app.telecom.Messaging.open(context, first.number, hero = flight())
                 }
                 Hairline()
             }
@@ -280,7 +290,7 @@ private fun ContactDetailContent(contact: Contact) {
             if (phoneInstalled && first != null) {
                 Hairline()
                 ActionRow(stringResource(R.string.call_history_block), destructive = true) {
-                    com.iosphone.app.telecom.PhoneLink.openCallInfo(context, first.number)
+                    com.iosphone.app.telecom.PhoneLink.openCallInfo(context, first.number, flight())
                 }
             }
         }

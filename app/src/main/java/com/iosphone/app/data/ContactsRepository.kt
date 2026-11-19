@@ -11,6 +11,7 @@ import android.provider.ContactsContract.CommonDataKinds.StructuredName
 import android.provider.ContactsContract.Contacts as ContactsTable
 import java.text.Collator
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 
 object ContactsRepository {
@@ -20,6 +21,7 @@ object ContactsRepository {
         val resolver = context.contentResolver
         val only = onlyId?.toString()?.let { arrayOf(it) }
         val phones = HashMap<Long, MutableList<ContactPhone>>()
+        val jPhones = async {
         resolver.query(
             Phone.CONTENT_URI,
             arrayOf(Phone.CONTACT_ID, Phone.NUMBER, Phone.TYPE, Phone.LABEL),
@@ -40,7 +42,9 @@ object ContactsRepository {
                 }
             }
         }
+        }
         val emails = HashMap<Long, MutableList<ContactEmail>>()
+        val jEmails = async {
         resolver.query(
             Email.CONTENT_URI,
             arrayOf(Email.CONTACT_ID, Email.ADDRESS, Email.TYPE, Email.LABEL),
@@ -60,11 +64,13 @@ object ContactsRepository {
                 }
             }
         }
+        }
         val given = HashMap<Long, String>()
         val family = HashMap<Long, String>()
         val company = HashMap<Long, String>()
         val notes = HashMap<Long, String>()
         val nicknames = HashMap<Long, String>()
+        val jNames = async {
         resolver.query(
             ContactsContract.Data.CONTENT_URI,
             arrayOf(
@@ -99,6 +105,10 @@ object ContactsRepository {
                 }
             }
         }
+        }
+        jPhones.await()
+        jEmails.await()
+        jNames.await()
         val out = ArrayList<Contact>()
         resolver.query(
             ContactsTable.CONTENT_URI,
