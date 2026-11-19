@@ -154,11 +154,6 @@ private fun ContactDetailContent(contact: Contact) {
                 com.iosphone.app.telecom.Messaging.open(context, first!!.number, hero = flight())
             }
             ActionCircle(IosIcons.Phone, first != null) { call(first!!.number) }
-            if (phoneInstalled) {
-                ActionCircle(IosIcons.Recordings, true) {
-                    com.iosphone.app.telecom.PhoneLink.openRecordings(context, contact.id)
-                }
-            }
             ActionCircle(Icons.Filled.Mail, contact.emails.isNotEmpty()) {
                 runCatching {
                     context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + contact.emails.first().address)))
