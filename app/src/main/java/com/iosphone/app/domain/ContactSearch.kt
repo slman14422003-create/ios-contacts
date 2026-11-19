@@ -43,12 +43,13 @@ object ContactSearch {
     private fun entries(all: List<Contact>): List<Entry> {
         if (cacheSrc === all) return cache
         val built = all.map { c ->
-            val t = tokens(c.name)
+            val nameTokens = tokens(c.name)
+            val t = nameTokens + tokens(c.nickname)
             Entry(
                 c,
                 t,
-                t.joinToString(""),
-                t.joinToString("") { it.take(1) },
+                nameTokens.joinToString(""),
+                nameTokens.joinToString("") { it.take(1) },
                 normalize(c.company),
                 c.phones.map { p -> normalize(p.number).filter { it.isDigit() } },
             )

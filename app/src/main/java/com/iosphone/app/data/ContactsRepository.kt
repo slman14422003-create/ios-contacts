@@ -3,6 +3,7 @@ package com.iosphone.app.data
 import android.content.Context
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Email
+import android.provider.ContactsContract.CommonDataKinds.Nickname
 import android.provider.ContactsContract.CommonDataKinds.Note
 import android.provider.ContactsContract.CommonDataKinds.Organization
 import android.provider.ContactsContract.CommonDataKinds.Phone
@@ -63,6 +64,7 @@ object ContactsRepository {
         val family = HashMap<Long, String>()
         val company = HashMap<Long, String>()
         val notes = HashMap<Long, String>()
+        val nicknames = HashMap<Long, String>()
         resolver.query(
             ContactsContract.Data.CONTENT_URI,
             arrayOf(
@@ -72,8 +74,8 @@ object ContactsRepository {
                 ContactsContract.Data.DATA2,
                 ContactsContract.Data.DATA3,
             ),
-            ContactsContract.Data.MIMETYPE + " IN (?,?,?)" + (if (only != null) " AND " + ContactsContract.Data.CONTACT_ID + "=?" else ""),
-            arrayOf(StructuredName.CONTENT_ITEM_TYPE, Organization.CONTENT_ITEM_TYPE, Note.CONTENT_ITEM_TYPE) + (only ?: emptyArray<String>()),
+            ContactsContract.Data.MIMETYPE + " IN (?,?,?,?)" + (if (only != null) " AND " + ContactsContract.Data.CONTACT_ID + "=?" else ""),
+            arrayOf(StructuredName.CONTENT_ITEM_TYPE, Organization.CONTENT_ITEM_TYPE, Note.CONTENT_ITEM_TYPE, Nickname.CONTENT_ITEM_TYPE) + (only ?: emptyArray<String>()),
             null,
         )?.use { c ->
             while (c.moveToNext()) {
@@ -90,6 +92,9 @@ object ContactsRepository {
                     }
                     Note.CONTENT_ITEM_TYPE -> {
                         if (!notes.containsKey(id)) notes[id] = c.getString(2).orEmpty()
+                    }
+                    Nickname.CONTENT_ITEM_TYPE -> {
+                        if (!nicknames.containsKey(id)) nicknames[id] = c.getString(2).orEmpty()
                     }
                 }
             }
@@ -127,6 +132,7 @@ object ContactsRepository {
                         phones = phones[id].orEmpty(),
                         emails = emails[id].orEmpty(),
                         note = notes[id].orEmpty(),
+                        nickname = nicknames[id].orEmpty(),
                     ),
                 )
             }
