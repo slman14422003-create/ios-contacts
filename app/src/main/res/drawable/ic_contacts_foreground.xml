@@ -3,13 +3,16 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- الدائرة: المركز (54,54) ونصف القطر 32 -->
     <path
         android:fillColor="#FF9D9A92"
         android:pathData="M54,54m-32,0a32,32 0,1 1,64 0a32,32 0,1 1,-64 0" />
+    <!-- الراس: عند x=54 بالضبط -->
     <path
         android:fillColor="#FFF7F7F5"
-        android:pathData="M44,46m-9,0a9,9 0,1 1,18 0a9,9 0,1 1,-18 0" />
+        android:pathData="M54,43.5m-9.5,0a9.5,9.5 0,1 1,19 0a9.5,9.5 0,1 1,-19 0" />
+    <!-- الجسم: قوس الكتفين من فوق، وقاعدته هي قوس الدائرة نفسها (بدون clip-path) -->
     <path
         android:fillColor="#FFF7F7F5"
-        android:pathData="M28,80c2,-10 10,-14 16,-14s14,4 16,14c-5,5 -11,8 -16,8s-11,-3 -16,-8z" />
+        android:pathData="M31.08,76.33A23,16 0,1 1,76.92,76.33A32,32 0,0 1,31.08,76.33Z" />
 </vector>

@@ -17,4 +17,17 @@
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_contacts_foreground</item>
         <item name="postSplashScreenTheme">@style/Theme.IosContacts.Main</item>
     </style>
+
+    <!-- نفس أيقونة السبلاش للثيمات اللي بيحفظها WindowBg.persistSplash (أندرويد 13+)،
+         وإلا النظام بيرجع لأيقونة اللانشر. بتغطي نسخة core لأن نفس الاسم. -->
+    <style name="Theme.IosSuite.SplashBg.Light" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/ios_window_light</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_contacts_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.IosContacts.Main</item>
+    </style>
+    <style name="Theme.IosSuite.SplashBg.Dark" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/ios_window_dark</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_contacts_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.IosContacts.Main</item>
+    </style>
 </resources>
