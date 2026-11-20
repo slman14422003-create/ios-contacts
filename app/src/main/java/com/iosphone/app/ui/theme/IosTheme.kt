@@ -96,18 +96,22 @@ fun TextStyle.autoDir(): TextStyle = copy(textDirection = TextDirection.Content)
 
 object IosType {
     private val base = FontFamily.SansSerif
-    val largeTitle = TextStyle(fontFamily = base, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.37.sp)
-    val title1 = TextStyle(fontFamily = base, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-    val title3 = TextStyle(fontFamily = base, fontSize = 20.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.38.sp)
-    val headline = TextStyle(fontFamily = base, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.43).sp)
-    val body = TextStyle(fontFamily = base, fontSize = 17.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.43).sp)
-    val callout = TextStyle(fontFamily = base, fontSize = 15.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.2).sp)
-    val footnote = TextStyle(fontFamily = base, fontSize = 13.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.08).sp)
-    val caption = TextStyle(fontFamily = base, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-    val tabLabel = TextStyle(fontFamily = base, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.12.sp)
-    val keypadDigit = TextStyle(fontFamily = base, fontSize = 36.sp, fontWeight = FontWeight.Normal)
-    val keypadLetters = TextStyle(fontFamily = base, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.5.sp)
-    val dialedNumber = TextStyle(fontFamily = base, fontSize = 46.sp, fontWeight = FontWeight.Medium)
+
+    /** Any letter spacing breaks Arabic joining and makes the measured width differ from the drawn one (wrapped / clipped words), so Arabic-script UIs get none. */
+    private fun ls(v: Float): androidx.compose.ui.unit.TextUnit =
+        if (java.util.Locale.getDefault().language in setOf("ar", "fa", "ur", "he", "ps", "ku")) androidx.compose.ui.unit.TextUnit.Unspecified else v.sp
+    val largeTitle get() = TextStyle(fontFamily = base, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = ls(0.37f))
+    val title1 get() = TextStyle(fontFamily = base, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+    val title3 get() = TextStyle(fontFamily = base, fontSize = 20.sp, fontWeight = FontWeight.Normal, letterSpacing = ls(0.38f))
+    val headline get() = TextStyle(fontFamily = base, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = ls(-0.43f))
+    val body get() = TextStyle(fontFamily = base, fontSize = 17.sp, fontWeight = FontWeight.Normal, letterSpacing = ls(-0.43f))
+    val callout get() = TextStyle(fontFamily = base, fontSize = 15.sp, fontWeight = FontWeight.Normal, letterSpacing = ls(-0.2f))
+    val footnote get() = TextStyle(fontFamily = base, fontSize = 13.sp, fontWeight = FontWeight.Normal, letterSpacing = ls(-0.08f))
+    val caption get() = TextStyle(fontFamily = base, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+    val tabLabel get() = TextStyle(fontFamily = base, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = ls(0.12f))
+    val keypadDigit get() = TextStyle(fontFamily = base, fontSize = 36.sp, fontWeight = FontWeight.Normal)
+    val keypadLetters get() = TextStyle(fontFamily = base, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = ls(2.5f))
+    val dialedNumber get() = TextStyle(fontFamily = base, fontSize = 46.sp, fontWeight = FontWeight.Medium)
 }
 
 @Composable
