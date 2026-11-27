@@ -86,7 +86,7 @@ fun DuplicatesScreen() {
                             for (group in groups) {
                                 if (ContactsWriter.merge(context, group.map { it.id })) merged++
                             }
-                            data.invalidate()
+                            data.invalidateContacts()
                             busy = false
                             Toast.makeText(context, context.getString(R.string.merged_n, merged), Toast.LENGTH_SHORT).show()
                         }
@@ -113,7 +113,7 @@ fun DuplicatesScreen() {
                         scope.launch {
                             busy = true
                             ContactsWriter.merge(context, group.map { it.id })
-                            data.invalidate()
+                            data.invalidateContacts()
                             busy = false
                         }
                     }

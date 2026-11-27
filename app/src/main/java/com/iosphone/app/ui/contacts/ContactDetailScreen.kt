@@ -199,7 +199,7 @@ private fun ContactDetailContent(contact: Contact) {
                                 Modifier.size(24.dp).clip(CircleShape).clickable {
                                     scope.launch {
                                         ContactsWriter.setStarred(context, contact.id, !contact.starred)
-                                        data.invalidate()
+                                        data.invalidateContacts(contact.id)
                                     }
                                 },
                                 colorFilter = ColorFilter.tint(if (contact.starred) colors.tint else colors.secondaryLabel),
@@ -279,7 +279,7 @@ private fun ContactDetailContent(contact: Contact) {
             ) {
                 scope.launch {
                     ContactsWriter.setStarred(context, contact.id, !contact.starred)
-                    data.invalidate()
+                    data.invalidateContacts(contact.id)
                 }
             }
             if (phoneInstalled && first != null) {

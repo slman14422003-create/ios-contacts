@@ -97,7 +97,7 @@ fun SelectionBar(selection: ContactSelection, modifier: Modifier = Modifier) {
                 val ids = selection.ids.toList()
                 scope.launch {
                     ContactsWriter.deleteMany(context, ids)
-                    data.invalidate()
+                    data.invalidateContacts(*ids.toLongArray())
                     selection.stop()
                 }
             },

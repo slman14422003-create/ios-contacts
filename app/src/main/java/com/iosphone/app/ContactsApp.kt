@@ -18,6 +18,8 @@ class ContactsApp : Application() {
         super.onCreate()
         AppSettings.init(this)
         com.iosuite.core.SuiteNotif.ensureGroup(this)
+        // One contacts observer per process (inside the cache); the list data hears about changes through it.
+        com.iosuite.core.ContactCache.get(this).addListener { com.iosphone.app.data.AppData.shared.onCacheDelta(it) }
         com.iosuite.core.ContactCache.get(this).watch()
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->

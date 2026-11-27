@@ -168,7 +168,7 @@ fun ContactEditorScreen(
             )
             if (ok) {
                 view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                data.invalidate()
+                data.invalidateContacts()
                 nav.pop()
             } else {
                 Toast.makeText(context, failMsg, Toast.LENGTH_SHORT).show()
@@ -279,7 +279,7 @@ fun ContactEditorScreen(
                     ActionRow(stringResource(R.string.delete_contact), destructive = true) {
                         scope.launch {
                             ContactsWriter.delete(context, existing.id)
-                            data.invalidate()
+                            data.invalidateContacts(existing.id)
                             nav.pop()
                         }
                     }

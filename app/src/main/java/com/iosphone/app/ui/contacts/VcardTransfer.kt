@@ -37,7 +37,7 @@ fun rememberVcardTransfer(): VcardTransfer {
                 val count = ContactIntents.importVcard(context, uri)
                 val text = if (count > 0) context.getString(R.string.vcard_imported, count) else context.getString(R.string.vcard_failed)
                 Toast.makeText(context, text, Toast.LENGTH_LONG).show()
-                data.invalidate()
+                data.invalidateContacts()
             }
         }
     }
