@@ -23,6 +23,8 @@ object ContactsWriter {
         val run = Runnable {
             com.iosuite.core.ContactCache.get(app).syncNow()
             com.iosuite.core.SuiteBridge.notifyContactsChanged(app)
+            // The peers also hear about it a second time: a cold peer may have been busy starting up the first time.
+            handler.postDelayed({ com.iosuite.core.SuiteBridge.notifyContactsChanged(app) }, 1_500L)
         }
         synchronized(this) {
             pendingNotify?.let { handler.removeCallbacks(it) }
@@ -46,30 +48,35 @@ object ContactsWriter {
             val resolver = context.contentResolver
             val ops = ArrayList<ContentProviderOperation>()
             var rawId: Long? = null
+            val allRaw = ArrayList<Long>()
             if (existing != null) {
+                // A contact can be made of several cards (phone + Google account...). The editor shows all of their
+                // data, so the data of every card is replaced: otherwise the old name / numbers of the other cards stay.
                 resolver.query(
                     ContactsContract.RawContacts.CONTENT_URI,
                     arrayOf(ContactsContract.RawContacts._ID),
-                    ContactsContract.RawContacts.CONTACT_ID + "=?",
+                    ContactsContract.RawContacts.CONTACT_ID + "=? AND " + ContactsContract.RawContacts.DELETED + "=0",
                     arrayOf(existing.id.toString()),
-                    null,
-                )?.use { c -> if (c.moveToFirst()) rawId = c.getLong(0) }
-                val id = rawId ?: return@runCatching false
-                ops.add(
-                    ContentProviderOperation.newDelete(ContactsContract.Data.CONTENT_URI)
-                        .withSelection(
-                            ContactsContract.Data.RAW_CONTACT_ID + "=? AND " + ContactsContract.Data.MIMETYPE + " IN (?,?,?,?,?)",
-                            arrayOf(
-                                id.toString(),
-                                StructuredName.CONTENT_ITEM_TYPE,
-                                Phone.CONTENT_ITEM_TYPE,
-                                Email.CONTENT_ITEM_TYPE,
-                                Note.CONTENT_ITEM_TYPE,
-                                Organization.CONTENT_ITEM_TYPE,
-                            ),
-                        )
-                        .build(),
-                )
+                    ContactsContract.RawContacts._ID + " ASC",
+                )?.use { c -> while (c.moveToNext()) allRaw += c.getLong(0) }
+                rawId = allRaw.firstOrNull() ?: return@runCatching false
+                for (raw in allRaw) {
+                    ops.add(
+                        ContentProviderOperation.newDelete(ContactsContract.Data.CONTENT_URI)
+                            .withSelection(
+                                ContactsContract.Data.RAW_CONTACT_ID + "=? AND " + ContactsContract.Data.MIMETYPE + " IN (?,?,?,?,?)",
+                                arrayOf(
+                                    raw.toString(),
+                                    StructuredName.CONTENT_ITEM_TYPE,
+                                    Phone.CONTENT_ITEM_TYPE,
+                                    Email.CONTENT_ITEM_TYPE,
+                                    Note.CONTENT_ITEM_TYPE,
+                                    Organization.CONTENT_ITEM_TYPE,
+                                ),
+                            )
+                            .build(),
+                    )
+                }
             } else {
                 ops.add(
                     ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI)
@@ -128,7 +135,31 @@ object ContactsWriter {
                         .build(),
                 )
             }
-            resolver.applyBatch(ContactsContract.AUTHORITY, ops)
+            try {
+                resolver.applyBatch(ContactsContract.AUTHORITY, ops)
+            } catch (e: Exception) {
+                // A read-only card refused the batch: fall back to replacing the data of the first card only.
+                if (existing == null || allRaw.size < 2) throw e
+                val kept = ArrayList<ContentProviderOperation>()
+                kept.addAll(ops.drop(allRaw.size))
+                kept.add(
+                    0,
+                    ContentProviderOperation.newDelete(ContactsContract.Data.CONTENT_URI)
+                        .withSelection(
+                            ContactsContract.Data.RAW_CONTACT_ID + "=? AND " + ContactsContract.Data.MIMETYPE + " IN (?,?,?,?,?)",
+                            arrayOf(
+                                rawId.toString(),
+                                StructuredName.CONTENT_ITEM_TYPE,
+                                Phone.CONTENT_ITEM_TYPE,
+                                Email.CONTENT_ITEM_TYPE,
+                                Note.CONTENT_ITEM_TYPE,
+                                Organization.CONTENT_ITEM_TYPE,
+                            ),
+                        )
+                        .build(),
+                )
+                resolver.applyBatch(ContactsContract.AUTHORITY, kept)
+            }
             changed(context)
             true
         }.getOrDefault(false)

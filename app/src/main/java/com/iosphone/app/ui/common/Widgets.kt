@@ -40,13 +40,14 @@ fun GlassSearchField(
     onChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     autoFocus: Boolean = false,
+    height: androidx.compose.ui.unit.Dp = 62.dp,
 ) {
     val colors = Ios.colors
     val focus = remember { FocusRequester() }
     if (autoFocus) {
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     }
-    GlassBox(RoundedCornerShape(31.dp), modifier.height(62.dp), contentAlignment = Alignment.CenterStart) {
+    GlassBox(RoundedCornerShape(height / 2), modifier.height(height), contentAlignment = Alignment.CenterStart) {
     Row(
         Modifier.fillMaxSize().padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,

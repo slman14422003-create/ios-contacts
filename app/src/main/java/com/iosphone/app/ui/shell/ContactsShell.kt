@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -174,15 +176,34 @@ fun ContactsChrome(vm: ContactsViewModel) {
                 if (selecting) {
                     SelectionBar(vm.selection)
                 } else {
-                    GlassSearchField(
-                        value = vm.query,
-                        onChange = { vm.query = it },
-                        modifier = Modifier
+                    androidx.compose.foundation.layout.Row(
+                        Modifier
                             .fillMaxWidth()
+                            .background(
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(Color.Transparent, Ios.colors.background.copy(alpha = 0.92f)),
+                                ),
+                            )
                             .navigationBarsPadding()
                             .imePadding()
-                            .padding(horizontal = 20.dp, vertical = 10.dp),
-                    )
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+                    ) {
+                        GlassSearchField(
+                            value = vm.query,
+                            onChange = { vm.query = it },
+                            modifier = Modifier.weight(1f),
+                            height = 56.dp,
+                        )
+                        com.iosphone.app.ui.common.GlassIconButton(
+                            Icons.Filled.Add,
+                            onClick = { vm.nav.push(Route.Editor(null, null)) },
+                            size = 56.dp,
+                            iconSize = 26.dp,
+                            tint = Ios.colors.tint,
+                        )
+                    }
                 }
             }
         }

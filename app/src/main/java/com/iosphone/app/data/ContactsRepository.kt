@@ -50,17 +50,25 @@ object ContactsRepository {
     }
 
     /** Ids of contacts added or edited since [since] (inclusive), and ids that exist now (to find deletions). */
-    suspend fun changes(context: Context, since: Long): Pair<Set<Long>, Set<Long>> = withContext(Dispatchers.IO) {
+    suspend fun changes(
+        context: Context,
+        since: Long,
+        known: Map<Long, String>? = null,
+    ): Pair<Set<Long>, Set<Long>> = withContext(Dispatchers.IO) {
         val changed = HashSet<Long>()
         val live = HashSet<Long>()
         context.contentResolver.queryOrThrow(
             ContactsTable.CONTENT_URI,
-            arrayOf(ContactsTable._ID, ContactsTable.CONTACT_LAST_UPDATED_TIMESTAMP),
+            arrayOf(ContactsTable._ID, ContactsTable.CONTACT_LAST_UPDATED_TIMESTAMP, ContactsTable.DISPLAY_NAME_PRIMARY),
             null, null, null
         ).use { c ->
             while (c.moveToNext()) {
-                live += c.getLong(0)
-                if (c.getLong(1) >= since) changed += c.getLong(0)
+                val id = c.getLong(0)
+                live += id
+                if (c.getLong(1) >= since) changed += id
+                // A name that differs from the one shown is a change even when the timestamp did not move.
+                val shown = known?.get(id)
+                if (shown != null && shown != c.getString(2)?.trim().orEmpty()) changed += id
             }
         }
         changed to live

@@ -25,6 +25,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.iosphone.app.util.PhoneFormat
 import com.iosuite.core.ContactCache
@@ -99,12 +100,23 @@ class AppData {
 
     /** Called on the main thread by [ContactCache] after it synced a real change (ids already known: no scan). */
     fun onCacheDelta(d: ContactCache.Delta) {
-        if (d.full) return // the cache was rebuilt from scratch; this app's own list is not affected by that
+        if (d.full) {
+            // The mirror was rebuilt from scratch: compare this app's own list with the provider.
+            invalidateContacts()
+            return
+        }
         synchronized(pendingLock) {
             pendingTouched += d.touched
             pendingDeleted += d.deleted
         }
         contactsVersion++
+    }
+
+    /** Guard: compares the list with the provider (timestamps and names) without waking the UI when nothing differs. */
+    suspend fun guardCheck(context: Context) {
+        if (benchSeeded || !loaded) return
+        synchronized(pendingLock) { pendingScan = true }
+        refreshContacts(context)
     }
 
     private fun takePending(): Pending = synchronized(pendingLock) {
@@ -142,7 +154,7 @@ class AppData {
             grantMask = mask
             return
         }
-        val stale = SystemClock.elapsedRealtime() - lastRefresh > 120_000L
+        val stale = SystemClock.elapsedRealtime() - lastRefresh > 1_500L
         if (mask != grantMask) version++ else if (stale) invalidateContacts()
     }
 
@@ -200,7 +212,9 @@ class AppData {
                 var stamp = contactsStamp
                 if (p.scan) {
                     val newest = ContactsRepository.newestStamp(context)
-                    val (changed, live) = ContactsRepository.changes(context, contactsStamp)
+                    val (changed, live) = ContactsRepository.changes(
+                        context, contactsStamp, current.associate { it.id to it.name }
+                    )
                     // The list may hide number-less contacts, so "not in the list" cannot be told from "deleted":
                     // only ids that are really gone from the provider are dropped here.
                     if (live.isEmpty() && current.isNotEmpty() && !suspectEmpty) {
@@ -287,6 +301,14 @@ fun rememberAppData(): AppData {
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
     LaunchedEffect(data.version) { data.refresh(context) }
+    LaunchedEffect(owner) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                kotlinx.coroutines.delay(10_000L)
+                runCatching { data.guardCheck(context) }
+            }
+        }
+    }
     LaunchedEffect(data.contactsVersion) { if (data.loaded && data.contactsVersion > 0) data.refreshContacts(context) }
     return data
 }

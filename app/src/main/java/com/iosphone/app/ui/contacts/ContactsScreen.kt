@@ -48,6 +48,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -55,6 +57,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -255,39 +258,7 @@ private fun ContactList(query: String, onPick: ((Contact) -> Unit)?, selection: 
             contentPadding = PaddingValues(bottom = 150.dp),
         ) {
             item(key = "top", contentType = "top") {
-                Column(Modifier.statusBarsPadding()) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (selection.active) {
-                            GlassTextButton(
-                                stringResource(if (allSelected) R.string.deselect_all else R.string.select_all),
-                                onClick = { if (allSelected) selection.replace(emptyList()) else selection.replace(visibleIds) },
-                            )
-                            Spacer(Modifier.weight(1f))
-                            GlassTextButton(
-                                stringResource(R.string.done),
-                                onClick = { selection.stop() },
-                                accent = colors.tint,
-                                bold = true,
-                            )
-                        } else {
-                            GlassIconButton(Icons.Filled.Settings, onClick = { nav.push(Route.Settings) })
-                            Spacer(Modifier.weight(1f))
-                            if (onPick == null && all.isNotEmpty()) {
-                                GlassTextButton(stringResource(R.string.edit), onClick = { selection.start() })
-                                Spacer(Modifier.width(10.dp))
-                            }
-                            GlassIconButton(Icons.Filled.Add, onClick = { nav.push(Route.Editor(null, null)) })
-                        }
-                    }
-                    BasicText(
-                        if (selection.active) stringResource(R.string.n_selected, selection.ids.size) else stringResource(R.string.contacts_title),
-                        style = IosType.largeTitle.copy(color = colors.label),
-                        modifier = Modifier.padding(start = 16.dp, top = 2.dp, bottom = 8.dp),
-                    )
-                }
+                Spacer(Modifier.statusBarsPadding().height(64.dp))
             }
             if (showClip && clipNumber != null) {
                 item(key = "clip", contentType = "clip") {
@@ -321,6 +292,40 @@ private fun ContactList(query: String, onPick: ((Contact) -> Unit)?, selection: 
                         style = IosType.body.copy(color = colors.secondaryLabel, textAlign = TextAlign.Center),
                         modifier = Modifier.fillMaxWidth().padding(48.dp),
                     )
+                }
+            }
+        }
+        Column(
+            Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(colors.background, colors.background.copy(alpha = 0.94f), Color.Transparent)))
+                .statusBarsPadding(),
+        ) {
+            Box(Modifier.fillMaxWidth().height(60.dp)) {
+                Row(Modifier.align(Alignment.CenterStart).padding(start = 16.dp)) {
+                    if (selection.active) {
+                        GlassTextButton(
+                            stringResource(if (allSelected) R.string.deselect_all else R.string.select_all),
+                            onClick = { if (allSelected) selection.replace(emptyList()) else selection.replace(visibleIds) },
+                        )
+                    } else if (onPick == null && all.isNotEmpty()) {
+                        GlassTextButton(stringResource(R.string.edit), onClick = { selection.start() }, accent = colors.tint)
+                    }
+                }
+                BasicText(
+                    if (selection.active) stringResource(R.string.n_selected, selection.ids.size) else stringResource(R.string.contacts_title),
+                    style = IosType.headline.copy(color = colors.label, textAlign = TextAlign.Center),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.Center).widthIn(max = 190.dp),
+                )
+                Row(Modifier.align(Alignment.CenterEnd).padding(end = 16.dp)) {
+                    if (selection.active) {
+                        GlassTextButton(stringResource(R.string.done), onClick = { selection.stop() }, accent = colors.tint, bold = true)
+                    } else {
+                        GlassIconButton(Icons.Filled.Settings, onClick = { nav.push(Route.Settings) })
+                    }
                 }
             }
         }
@@ -470,28 +475,32 @@ fun ContactRow(
             }
         }
     }
-    val slot by animateDpAsState(if (selecting) 40.dp else 0.dp, tween(220), label = "selectSlot")
     Column(modifier.fillMaxWidth().iosRow(onLongClick, onClick)) {
         Row(
-            Modifier.fillMaxWidth().height(56.dp).padding(start = 16.dp, end = 34.dp),
+            Modifier.fillMaxWidth().height(68.dp).padding(start = 0.dp, end = 12.dp + endInset),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (slot > 0.dp) {
-                Box(Modifier.width(slot).clipToBounds(), contentAlignment = Alignment.CenterStart) {
-                    SelectionDot(selected)
-                }
+            Box(Modifier.width(26.dp), contentAlignment = Alignment.Center) {
+                if (selecting) SelectionDot(selected)
             }
-            Avatar(c.name, c.thumbUri, 38.dp)
+            Avatar(c.name, c.thumbUri, 50.dp)
             Spacer(Modifier.width(12.dp))
             BasicText(
                 text,
-                style = IosType.body.copy(color = colors.label).autoDir(),
+                style = IosType.body.copy(color = colors.label, fontSize = 17.sp, fontWeight = FontWeight.SemiBold).autoDir(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            Spacer(Modifier.width(8.dp))
+            Image(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                null,
+                Modifier.size(20.dp),
+                colorFilter = ColorFilter.tint(colors.secondaryLabel.copy(alpha = 0.6f)),
+            )
         }
-        Hairline(66.dp + slot, endInset)
+        Hairline(88.dp, endInset)
     }
 }
 
