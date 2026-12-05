@@ -15,6 +15,22 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 object ContactsWriter {
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var pendingNotify: Runnable? = null
+
+    private fun changed(context: Context) {
+        val app = context.applicationContext
+        val run = Runnable {
+            com.iosuite.core.ContactCache.get(app).syncNow()
+            com.iosuite.core.SuiteBridge.notifyContactsChanged(app)
+        }
+        synchronized(this) {
+            pendingNotify?.let { handler.removeCallbacks(it) }
+            pendingNotify = run
+        }
+        handler.postDelayed(run, 150L)
+    }
+
     suspend fun save(
         context: Context,
         existing: Contact?,
@@ -113,17 +129,20 @@ object ContactsWriter {
                 )
             }
             resolver.applyBatch(ContactsContract.AUTHORITY, ops)
+            changed(context)
             true
         }.getOrDefault(false)
     }
 
     suspend fun delete(context: Context, id: Long): Boolean = withContext(Dispatchers.IO) {
         runCatching {
-            context.contentResolver.delete(
+            val ok = context.contentResolver.delete(
                 ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id),
                 null,
                 null,
             ) > 0
+            if (ok) changed(context)
+            ok
         }.getOrDefault(false)
     }
 
@@ -145,6 +164,7 @@ object ContactsWriter {
             }.getOrDefault(false)
             if (ok) done += chunk.size
         }
+        if (done > 0) changed(context)
         done
     }
 
@@ -181,6 +201,7 @@ object ContactsWriter {
                 )
             }
             resolver.applyBatch(ContactsContract.AUTHORITY, ops)
+            changed(context)
             true
         }.getOrDefault(false)
     }
@@ -188,12 +209,14 @@ object ContactsWriter {
     suspend fun setStarred(context: Context, id: Long, starred: Boolean): Boolean = withContext(Dispatchers.IO) {
         runCatching {
             val values = ContentValues().apply { put(ContactsContract.Contacts.STARRED, if (starred) 1 else 0) }
-            context.contentResolver.update(
+            val ok = context.contentResolver.update(
                 ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id),
                 values,
                 null,
                 null,
             ) > 0
+            if (ok) changed(context)
+            ok
         }.getOrDefault(false)
     }
 

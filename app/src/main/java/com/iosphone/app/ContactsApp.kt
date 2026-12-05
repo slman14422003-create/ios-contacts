@@ -18,6 +18,7 @@ class ContactsApp : Application() {
         super.onCreate()
         AppSettings.init(this)
         com.iosuite.core.SuiteNotif.ensureGroup(this)
+        com.iosuite.core.SuiteBridge.handler = ContactsBridge
         // One contacts observer per process (inside the cache); the list data hears about changes through it.
         com.iosuite.core.ContactCache.get(this).addListener { com.iosphone.app.data.AppData.shared.onCacheDelta(it) }
         com.iosuite.core.ContactCache.get(this).watch()

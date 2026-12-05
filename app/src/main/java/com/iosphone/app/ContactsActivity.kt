@@ -10,6 +10,19 @@ import android.provider.ContactsContract
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.ComposeView
+import com.iosphone.app.ui.common.LocalBlurTarget
+import com.iosphone.app.ui.common.Route
+import com.iosphone.app.ui.common.SimPickerHost
+import com.iosphone.app.ui.shell.ContactsChrome
+import com.iosphone.app.ui.shell.ContactsContent
+import com.iosphone.app.ui.shell.ContactsViewModel
+import eightbitlab.com.blurview.BlurTarget
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,11 +35,11 @@ import com.iosphone.app.data.AppData
 import com.iosphone.app.data.AppSettings
 import com.iosphone.app.telecom.Transitions
 import com.iosphone.app.data.Contact
-import com.iosphone.app.ui.shell.ContactsShell
 import com.iosphone.app.ui.theme.IosTheme
 import com.iosphone.app.util.LocaleHelper
 
 class ContactsActivity : ComponentActivity() {
+    private val vm: ContactsViewModel by viewModels()
     private var request by mutableStateOf<ContactsRequest?>(null)
     private var pick by mutableStateOf<PickKind?>(null)
     private var returnToCaller by mutableStateOf(false)
@@ -58,35 +71,69 @@ class ContactsActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             request = ContactIntents.parse(intent)
             if (request != null) com.iosuite.core.HeroHost.accept(intent)
+            (request as? ContactsRequest.Open)?.let { r ->
+                ContactIntents.quickId(r.uri)?.let { vm.nav.push(Route.ContactDetail(it)) }
+            }
         }
-        setContent {
-            IosTheme(syncSystemBars = true) {
-                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
-                    ContactsShell(
+
+        val root = FrameLayout(this)
+        val target = BlurTarget(this)
+        val content = ComposeView(this).apply {
+            setContent {
+                IosTheme(syncSystemBars = true) {
+                    ContactsContent(
+                        vm = vm,
                         request = request,
                         onRequestHandled = { request = null },
                         onPick = pick?.let { kind -> { contact: Contact -> deliver(contact, kind) } },
                         returnToCaller = returnToCaller,
                         onClose = { finish() },
                     )
-                    val hero = com.iosuite.core.HeroHost.landing?.hero
-                    val colors = com.iosphone.app.ui.theme.Ios.colors
-                    com.iosuite.core.HeroHost.Overlay(
-                        avatar = { sz -> com.iosphone.app.ui.common.Avatar(hero?.name.orEmpty(), hero?.photo, sz) },
-                        name = { n ->
-                            androidx.compose.foundation.text.BasicText(
-                                n,
-                                style = com.iosphone.app.ui.theme.IosType.largeTitle.copy(
-                                    color = colors.label,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                ),
-                            )
-                        },
-                    )
+                    com.iosuite.core.ReportFullyDrawnWhen(AppData.shared.loaded)
                 }
-                com.iosuite.core.ReportFullyDrawnWhen(AppData.shared.loaded)
             }
         }
+        target.addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        root.addView(target, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val chrome = ComposeView(this).apply {
+            setContent {
+                IosTheme(syncSystemBars = true) {
+                    CompositionLocalProvider(LocalBlurTarget provides target) { ContactsChrome(vm) }
+                }
+            }
+        }
+        root.addView(
+            chrome,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM),
+        )
+        val overlay = ComposeView(this).apply {
+            setContent {
+                IosTheme(syncSystemBars = true) {
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                        SimPickerHost()
+                        val hero = com.iosuite.core.HeroHost.landing?.hero
+                        val colors = com.iosphone.app.ui.theme.Ios.colors
+                        com.iosuite.core.HeroHost.Overlay(
+                            avatar = { sz -> com.iosphone.app.ui.common.Avatar(hero?.name.orEmpty(), hero?.photo, sz) },
+                            name = { n ->
+                                androidx.compose.foundation.text.BasicText(
+                                    n,
+                                    style = com.iosphone.app.ui.theme.IosType.largeTitle.copy(
+                                        color = colors.label,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    ),
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        root.addView(
+            overlay,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+        )
+        setContentView(root)
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -10,7 +10,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.lifecycle.ViewModel
+import com.iosphone.app.ui.common.ScreenBlur
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.BlurEffect
@@ -34,11 +41,11 @@ import com.iosphone.app.ui.common.Route
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.iosphone.app.data.AppData
 import com.iosphone.app.data.LocalAppData
 import com.iosphone.app.data.rememberAppData
 import com.iosphone.app.ui.common.EdgeScrims
@@ -53,8 +60,15 @@ import com.iosphone.app.ui.contacts.ContactsScreen
 import com.iosphone.app.ui.contacts.SelectionBar
 import com.iosphone.app.ui.theme.Ios
 
+class ContactsViewModel : ViewModel() {
+    var query by mutableStateOf("")
+    val selection = ContactSelection()
+    val nav = Nav()
+}
+
 @Composable
-fun ContactsShell(
+fun ContactsContent(
+    vm: ContactsViewModel,
     request: ContactsRequest? = null,
     onRequestHandled: () -> Unit = {},
     onPick: ((Contact) -> Unit)? = null,
@@ -64,21 +78,15 @@ fun ContactsShell(
     val colors = Ios.colors
     val context = LocalContext.current
     val data = rememberAppData()
-    val nav = remember {
-        Nav().also { n ->
-            (request as? ContactsRequest.Open)?.let { r ->
-                ContactIntents.quickId(r.uri)?.let { n.push(Route.ContactDetail(it)) }
-            }
-        }
-    }
+    val nav = vm.nav
     SideEffect {
         nav.returnOnEmpty = returnToCaller
         nav.onEmpty = onClose
     }
     val pushed by animateFloatAsState(if (nav.stack.isEmpty()) 0f else 1f, tween(Motion.PushMs, easing = Motion.PushEase), label = "pushed")
     val sign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
-    var query by rememberSaveable { mutableStateOf("") }
-    val selection = remember { ContactSelection() }
+    val query = vm.query
+    val selection = vm.selection
     val canRead = context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
     val canWrite = context.checkSelfPermission(Manifest.permission.WRITE_CONTACTS) == PackageManager.PERMISSION_GRANTED
     val tick = data.version + data.resumeCount
@@ -132,43 +140,51 @@ fun ContactsShell(
     CompositionLocalProvider(LocalAppData provides data, LocalNav provides nav) {
         RequestPermissionsOnce()
         Box(Modifier.fillMaxSize().background(colors.background)) {
-            val sheetBlur by animateFloatAsState(if (SimPicker.number != null) Motion.MenuBlur else 0f, tween(Motion.MenuMs, easing = Motion.MenuEase), label = "simBlur")
-            val sheetDim by animateFloatAsState(if (SimPicker.number != null) Motion.MenuDim else 0f, tween(Motion.MenuMs, easing = Motion.MenuEase), label = "simDim")
+            val menuOpen = ScreenBlur.count > 0 || SimPicker.number != null
+            val menuBlur by animateFloatAsState(if (menuOpen) Motion.MenuBlur else 0f, tween(Motion.MenuMs, easing = Motion.MenuEase), label = "menuBlur")
+            val menuDim by animateFloatAsState(if (menuOpen) Motion.MenuDim else 0f, tween(Motion.MenuMs, easing = Motion.MenuEase), label = "menuDim")
             Box(
                 Modifier.fillMaxSize().graphicsLayer {
-                    translationX = -pushed * size.width * Motion.Parallax * sign
+                    renderEffect = if (menuBlur > 0.5f) BlurEffect(menuBlur, menuBlur, TileMode.Clamp) else null
                 },
             ) {
                 Box(
                     Modifier.fillMaxSize().graphicsLayer {
-                        renderEffect = if (sheetBlur > 0.5f) BlurEffect(sheetBlur, sheetBlur, TileMode.Clamp) else null
+                        translationX = -pushed * size.width * Motion.Parallax * sign
                     },
                 ) { ContactsScreen(query, onPick, selection) }
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = sheetDim / Motion.MenuDim }.background(Color.Black.copy(alpha = Motion.MenuDim)))
-                Crossfade(
-                    targetState = selection.active,
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                    label = "bottomBar",
-                ) { selecting ->
-                    if (selecting) {
-                        SelectionBar(selection)
-                    } else {
-                        GlassSearchField(
-                            value = query,
-                            onChange = { query = it },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .navigationBarsPadding()
-                                .imePadding()
-                                .padding(horizontal = 20.dp, vertical = 10.dp),
-                        )
-                    }
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = pushed * Motion.PushDim }.background(Color.Black))
+                RouteLayer(nav)
+            }
+            EdgeScrims(if (nav.stack.isNotEmpty() && !colors.dark) colors.grouped else colors.background)
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = menuDim / Motion.MenuDim }.background(Color.Black.copy(alpha = Motion.MenuDim)))
+        }
+    }
+}
+
+@Composable
+fun ContactsChrome(vm: ContactsViewModel) {
+    CompositionLocalProvider(LocalAppData provides AppData.shared, LocalNav provides vm.nav) {
+        AnimatedVisibility(
+            visible = vm.nav.stack.isEmpty(),
+            enter = fadeIn(tween(220)) + slideInVertically(tween(300, easing = Motion.MenuEase)) { it / 2 },
+            exit = fadeOut(tween(140)) + slideOutVertically(tween(240, easing = Motion.MenuEase)) { it / 2 },
+        ) {
+            Crossfade(targetState = vm.selection.active, label = "bottomBar") { selecting ->
+                if (selecting) {
+                    SelectionBar(vm.selection)
+                } else {
+                    GlassSearchField(
+                        value = vm.query,
+                        onChange = { vm.query = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .imePadding()
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                    )
                 }
             }
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = pushed * Motion.PushDim }.background(Color.Black))
-            EdgeScrims(if (nav.stack.isNotEmpty() && !colors.dark) colors.grouped else colors.background)
-            RouteLayer(nav)
-            SimPickerHost()
         }
     }
 }
