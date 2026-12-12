@@ -219,6 +219,9 @@ private fun ContactDetailContent(contact: Contact) {
                                 MenuItem(stringResource(R.string.send_message), icon = Icons.Filled.ChatBubble) {
                                     com.iosphone.app.telecom.Messaging.open(context, phone.number, hero = flight())
                                 },
+                                MenuItem(stringResource(R.string.whatsapp), icon = Icons.Filled.ChatBubble) {
+                                    com.iosphone.app.util.WhatsApp.open(context, phone.number)
+                                },
                             ),
                         )
                         Column(Modifier.weight(1f)) {
@@ -373,6 +376,23 @@ private fun ContactDetailContent(contact: Contact) {
             if (first != null) {
                 ActionRow(stringResource(R.string.send_message)) {
                     com.iosphone.app.telecom.Messaging.open(context, first.number, hero = flight())
+                }
+                Hairline()
+            }
+            if (first != null) {
+                ActionRow(stringResource(R.string.whatsapp)) {
+                    if (contact.phones.size == 1) {
+                        com.iosphone.app.util.WhatsApp.open(context, first.number)
+                    } else {
+                        val numbers = contact.phones.map { it.number }
+                        android.app.AlertDialog.Builder(context)
+                            .setTitle(R.string.whatsapp)
+                            .setItems(numbers.map { PhoneFormat.format(it) }.toTypedArray()) { _, i ->
+                                com.iosphone.app.util.WhatsApp.open(context, numbers[i])
+                            }
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .show()
+                    }
                 }
                 Hairline()
             }

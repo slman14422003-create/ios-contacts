@@ -20,7 +20,8 @@ description: Progress log for the ios-contacts Android project (com.iosphone.app
   - vCard: BOM, escapes and quoted-printable fixed; reads/writes nickname, title, addresses, birthday/anniversary, urls, photos; batched import (ContactsWriter.saveMany); streamed export, optional photos, export-all reads the provider so hidden contacts are included.
   - Import from "open/share .vcf" no longer runs twice (effect restart cancelled it); search handles "+966 55", local 0-prefixed numbers, emails, addresses, notes; SideIndex crash on empty list; pick of a phone with no number is silent no more.
   - New settings: show numbers under names, confirm before calling, export photos. New intent filters: SHOW_OR_CREATE_CONTACT (tel/mailto), QUICK_CONTACT. Arabic strings added for all new text and for the copy_* strings that were missing.
-- Not ported from Simple-Contacts (ideas for later): scheduled auto backup, import into a chosen account, social app actions (WhatsApp/Signal), blocked numbers screen, per-field visibility settings, IM editing.
+- WhatsApp: util/WhatsApp.kt opens wa.me chat (WhatsApp or Business, number converted to international form with PhoneNumberUtils); shown in the number long-press menu and as an action row in the detail screen; <queries> added in the manifest.
+- Not ported from Simple-Contacts (ideas for later): scheduled auto backup, import into a chosen account, other social apps (Signal/Telegram), blocked numbers screen, per-field visibility settings, IM editing.
 
 ## Notes
 - Not compiled in the sandbox: build in CI and fix any compile errors first.
