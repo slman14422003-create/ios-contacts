@@ -1,7 +1,17 @@
 package com.iosphone.app.ui.contacts
 
+import android.app.AlertDialog
+import android.app.DatePickerDialog
+import android.graphics.BitmapFactory
+import android.provider.ContactsContract.CommonDataKinds.Email
+import android.provider.ContactsContract.CommonDataKinds.Event
+import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.provider.ContactsContract.CommonDataKinds.StructuredPostal
 import android.view.HapticFeedbackConstants
+import android.widget.EditText
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.MutableTransitionState
@@ -42,6 +52,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.runtime.Composable
@@ -49,8 +60,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -66,6 +79,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
@@ -77,10 +92,20 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.iosphone.app.R
+import com.iosphone.app.data.AppSettings
+import com.iosphone.app.data.Contact
+import com.iosphone.app.data.ContactAddress
+import com.iosphone.app.data.ContactEmail
+import com.iosphone.app.data.ContactEvent
+import com.iosphone.app.data.ContactPhone
+import com.iosphone.app.data.ContactPhotos
+import com.iosphone.app.data.ContactSource
+import com.iosphone.app.data.ContactsRepository
 import com.iosphone.app.data.ContactsWriter
 import com.iosphone.app.data.LocalAppData
 import com.iosphone.app.data.PhoneLabels
 import com.iosphone.app.ui.common.Avatar
+import com.iosphone.app.ui.common.ConfirmSheet
 import com.iosphone.app.ui.common.GlassMenu
 import com.iosphone.app.ui.common.GlassTextButton
 import com.iosphone.app.ui.common.Hairline
@@ -89,17 +114,100 @@ import com.iosphone.app.ui.common.MenuItem
 import com.iosphone.app.ui.common.pressable
 import com.iosphone.app.ui.theme.Ios
 import com.iosphone.app.ui.theme.IosType
+import java.util.Calendar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private class FieldEntry(val id: Int, initialLabel: String, initialValue: String, startVisible: Boolean) {
-    var label by mutableStateOf(initialLabel)
+private enum class Kind { Phone, Email, Address, Event }
+
+private const val CustomType = 0
+
+private fun typesOf(kind: Kind): List<Int> = when (kind) {
+    Kind.Phone -> PhoneLabels.types
+    Kind.Email -> listOf(Email.TYPE_HOME, Email.TYPE_WORK, Email.TYPE_MOBILE, Email.TYPE_OTHER)
+    Kind.Address -> listOf(StructuredPostal.TYPE_HOME, StructuredPostal.TYPE_WORK, StructuredPostal.TYPE_OTHER)
+    Kind.Event -> listOf(Event.TYPE_BIRTHDAY, Event.TYPE_ANNIVERSARY, Event.TYPE_OTHER)
+}
+
+private fun defaultType(kind: Kind): Int = when (kind) {
+    Kind.Phone -> Phone.TYPE_MOBILE
+    Kind.Email -> Email.TYPE_HOME
+    Kind.Address -> StructuredPostal.TYPE_HOME
+    Kind.Event -> Event.TYPE_BIRTHDAY
+}
+
+private fun otherType(kind: Kind): Int = when (kind) {
+    Kind.Phone -> Phone.TYPE_OTHER
+    Kind.Email -> Email.TYPE_OTHER
+    Kind.Address -> StructuredPostal.TYPE_OTHER
+    Kind.Event -> Event.TYPE_OTHER
+}
+
+private fun typeLabel(context: android.content.Context, kind: Kind, type: Int, custom: String): String {
+    val res = context.resources
+    return when (kind) {
+        Kind.Phone -> Phone.getTypeLabel(res, type, custom)
+        Kind.Email -> Email.getTypeLabel(res, type, custom)
+        Kind.Address -> StructuredPostal.getTypeLabel(res, type, custom)
+        Kind.Event -> Event.getTypeLabel(res, type, custom)
+    }.toString().lowercase()
+}
+
+private class FieldEntry(val id: Int, initialType: Int, initialCustom: String, initialValue: String, startVisible: Boolean) {
+    var type by mutableIntStateOf(initialType)
+    var custom by mutableStateOf(initialCustom)
     var value by mutableStateOf(initialValue)
     val state = MutableTransitionState(startVisible).apply { targetState = true }
     val alive: Boolean get() = state.targetState
 }
 
 private val CardShape = RoundedCornerShape(24.dp)
+
+private fun askCustomLabel(context: android.content.Context, title: String, current: String, onDone: (String) -> Unit) {
+    val input = EditText(context).apply {
+        setText(current)
+        setSingleLine(true)
+    }
+    AlertDialog.Builder(context)
+        .setTitle(title)
+        .setView(input)
+        .setPositiveButton(android.R.string.ok) { _, _ -> onDone(input.text.toString().trim()) }
+        .setNegativeButton(android.R.string.cancel, null)
+        .show()
+}
+
+private fun pickDate(context: android.content.Context, current: String, onPicked: (String) -> Unit) {
+    val cal = Calendar.getInstance()
+    val m = Regex("""(\d{4})-(\d{2})-(\d{2})""").matchEntire(current.trim())
+    if (m != null) {
+        cal.set(m.groupValues[1].toInt(), m.groupValues[2].toInt() - 1, m.groupValues[3].toInt())
+    }
+    DatePickerDialog(
+        context,
+        { _, y, mo, d -> onPicked("%04d-%02d-%02d".format(y, mo + 1, d)) },
+        cal.get(Calendar.YEAR),
+        cal.get(Calendar.MONTH),
+        cal.get(Calendar.DAY_OF_MONTH),
+    ).show()
+}
+
+/** Date as the user should read it: yyyy-MM-dd becomes a localised date, --MM-dd (no year) a day and month. */
+fun eventDateText(date: String): String {
+    val full = Regex("""(\d{4})-(\d{2})-(\d{2})""").matchEntire(date.trim())
+    val noYear = Regex("""--(\d{2})-(\d{2})""").matchEntire(date.trim())
+    val cal = Calendar.getInstance()
+    return when {
+        full != null -> {
+            cal.set(full.groupValues[1].toInt(), full.groupValues[2].toInt() - 1, full.groupValues[3].toInt())
+            java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG).format(cal.time)
+        }
+        noYear != null -> {
+            cal.set(2000, noYear.groupValues[1].toInt() - 1, noYear.groupValues[2].toInt())
+            java.text.SimpleDateFormat("d MMMM", java.util.Locale.getDefault()).format(cal.time)
+        }
+        else -> date
+    }
+}
 
 @Composable
 fun ContactEditorScreen(
@@ -109,6 +217,41 @@ fun ContactEditorScreen(
     presetEmail: String? = null,
     presetCompany: String? = null,
     presetNote: String? = null,
+    presetTitle: String? = null,
+    presetAddress: String? = null,
+) {
+    val colors = Ios.colors
+    val context = LocalContext.current
+    val data = LocalAppData.current
+    val nav = LocalNav.current
+    // A contact the list hides (for example one without a number while "Phone Numbers Only" is on) is read from the
+    // provider; otherwise the editor would believe it is a new contact and save a duplicate.
+    var loaded by remember(id) { mutableStateOf(id?.let { data.contactById(it) }) }
+    var missing by remember(id) { mutableStateOf(false) }
+    LaunchedEffect(id) {
+        if (id != null && loaded == null) {
+            val c = runCatching { ContactsRepository.loadOne(context, id) }.getOrNull()
+            if (c == null) missing = true else loaded = c
+        }
+    }
+    if (missing) LaunchedEffect(Unit) { nav.pop() }
+    if (id != null && loaded == null) {
+        Box(Modifier.fillMaxSize().background(if (colors.dark) colors.background else colors.grouped))
+        return
+    }
+    EditorForm(loaded, presetNumber, presetName, presetEmail, presetCompany, presetNote, presetTitle, presetAddress)
+}
+
+@Composable
+private fun EditorForm(
+    existing: Contact?,
+    presetNumber: String?,
+    presetName: String?,
+    presetEmail: String?,
+    presetCompany: String?,
+    presetNote: String?,
+    presetTitle: String?,
+    presetAddress: String?,
 ) {
     val colors = Ios.colors
     val context = LocalContext.current
@@ -117,26 +260,79 @@ fun ContactEditorScreen(
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
     val scroll = rememberScrollState()
-    val existing = remember(id) { id?.let { data.contactById(it) } }
-    var given by rememberSaveable { mutableStateOf(if (existing == null) presetName.orEmpty() else existing.given.ifEmpty { existing.name }) }
-    var family by rememberSaveable { mutableStateOf(if (existing == null || existing.given.isEmpty()) "" else existing.family) }
+    // A card with no structured name (only a display name) shows that name in the first-name field.
+    val noStructuredName = existing != null && existing.given.isEmpty() && existing.family.isEmpty()
+    var prefix by rememberSaveable { mutableStateOf(existing?.prefix.orEmpty()) }
+    var given by rememberSaveable { mutableStateOf(if (existing == null) presetName.orEmpty() else if (noStructuredName) existing.name else existing.given) }
+    var middle by rememberSaveable { mutableStateOf(existing?.middle.orEmpty()) }
+    var family by rememberSaveable { mutableStateOf(if (existing == null || noStructuredName) "" else existing.family) }
+    var suffix by rememberSaveable { mutableStateOf(existing?.suffix.orEmpty()) }
+    var nickname by rememberSaveable { mutableStateOf(existing?.nickname.orEmpty()) }
     var company by rememberSaveable { mutableStateOf(existing?.company ?: presetCompany.orEmpty()) }
+    var jobTitle by rememberSaveable { mutableStateOf(existing?.jobTitle ?: presetTitle.orEmpty()) }
     var note by rememberSaveable { mutableStateOf(existing?.note ?: presetNote.orEmpty()) }
+    var moreName by rememberSaveable {
+        mutableStateOf(prefix.isNotEmpty() || middle.isNotEmpty() || suffix.isNotEmpty() || nickname.isNotEmpty())
+    }
     val counter = remember { intArrayOf(0) }
     val phones = remember {
         mutableStateListOf<FieldEntry>().apply {
-            existing?.phones?.forEach { add(FieldEntry(counter[0]++, PhoneLabels.normalize(it.label), it.number, true)) }
-            if (isEmpty() && presetNumber != null) add(FieldEntry(counter[0]++, "mobile", presetNumber, true))
+            existing?.phones?.forEach { add(FieldEntry(counter[0]++, it.type, it.custom, it.number, true)) }
+            if (isEmpty() && presetNumber != null) add(FieldEntry(counter[0]++, Phone.TYPE_MOBILE, "", presetNumber, true))
         }
     }
     val emails = remember {
         mutableStateListOf<FieldEntry>().apply {
-            existing?.emails?.forEach { add(FieldEntry(counter[0]++, "home", it.address, true)) }
-            if (isEmpty() && presetEmail != null) add(FieldEntry(counter[0]++, "home", presetEmail, true))
+            existing?.emails?.forEach { add(FieldEntry(counter[0]++, it.type, it.custom, it.address, true)) }
+            if (isEmpty() && presetEmail != null) add(FieldEntry(counter[0]++, Email.TYPE_HOME, "", presetEmail, true))
+        }
+    }
+    val addresses = remember {
+        mutableStateListOf<FieldEntry>().apply {
+            existing?.addresses?.forEach { add(FieldEntry(counter[0]++, it.type, it.custom, it.text, true)) }
+            if (isEmpty() && presetAddress != null) add(FieldEntry(counter[0]++, StructuredPostal.TYPE_HOME, "", presetAddress, true))
+        }
+    }
+    val events = remember {
+        mutableStateListOf<FieldEntry>().apply {
+            existing?.events?.forEach { add(FieldEntry(counter[0]++, it.type, it.custom, it.date, true)) }
+        }
+    }
+    val websites = remember {
+        mutableStateListOf<FieldEntry>().apply {
+            existing?.websites?.forEach { add(FieldEntry(counter[0]++, 0, "", it, true)) }
         }
     }
     var focusId by remember { mutableStateOf(-1) }
-    val canSave = given.isNotBlank() || family.isNotBlank() || phones.any { it.alive && it.value.isNotBlank() }
+    var saving by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var photoChange by remember { mutableStateOf<ContactsWriter.PhotoChange>(ContactsWriter.PhotoChange.Keep) }
+    var photoBytes by remember { mutableStateOf<ByteArray?>(null) }
+    val photoPreview = remember(photoBytes) {
+        photoBytes?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }.getOrNull() }
+    }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val bytes = ContactPhotos.fromUri(context, uri)
+                if (bytes != null) {
+                    photoBytes = bytes
+                    photoChange = ContactsWriter.PhotoChange.Replace(bytes)
+                } else {
+                    Toast.makeText(context, context.getString(R.string.photo_failed), Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+    val sources by produceState<List<ContactSource>>(emptyList()) { value = ContactsRepository.sources(context) }
+    val groups by produceState<List<com.iosphone.app.data.ContactGroup>>(emptyList()) { value = ContactsRepository.groups(context) }
+    var groupSel by remember { mutableStateOf(existing?.groupIds.orEmpty()) }
+    var chosenSource by remember { mutableStateOf<ContactSource?>(null) }
+    val source = chosenSource ?: sources.firstOrNull { it.key == AppSettings.defaultSource } ?: sources.firstOrNull { it.isDevice }
+    var sourceMenu by remember { mutableStateOf(false) }
+
+    val canSave = listOf(given, family, middle, nickname, company).any { it.isNotBlank() } ||
+        phones.any { it.alive && it.value.isNotBlank() } || emails.any { it.alive && it.value.isNotBlank() }
     val screenBg = if (colors.dark) colors.background else colors.grouped
     val failMsg = stringResource(R.string.save_failed)
     val title = if (existing == null) R.string.new_contact else R.string.edit_contact
@@ -146,26 +342,46 @@ fun ContactEditorScreen(
         animationSpec = tween(160),
         label = "headerLine",
     )
+    val hasPhoto = photoChange !is ContactsWriter.PhotoChange.Remove &&
+        (photoBytes != null || existing?.photoUri != null || existing?.thumbUri != null)
 
     fun tick() {
         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
     }
 
     fun save() {
-        if (!canSave) return
+        if (!canSave || saving) return
+        saving = true
         scope.launch {
-            val livePhones = phones.filter { it.alive }
-            val ok = ContactsWriter.save(
-                context,
-                existing,
-                given,
-                family,
-                company,
-                livePhones.map { it.value },
-                emails.filter { it.alive }.map { it.value },
-                note,
-                livePhones.map { it.label },
+            val livePhones = phones.filter { it.alive && it.value.isNotBlank() }
+            val draft = ContactsWriter.Draft(
+                prefix = prefix, given = given, middle = middle, family = family, suffix = suffix,
+                nickname = nickname, company = company, jobTitle = jobTitle,
+                phones = livePhones.map {
+                    val custom = it.type == CustomType && it.custom.isNotBlank()
+                    ContactPhone(it.value, "", if (custom || it.type != CustomType) it.type else Phone.TYPE_OTHER, if (custom) it.custom else "")
+                },
+                emails = emails.filter { it.alive && it.value.isNotBlank() }.map {
+                    val custom = it.type == CustomType && it.custom.isNotBlank()
+                    ContactEmail(it.value, "", if (custom || it.type != CustomType) it.type else Email.TYPE_OTHER, if (custom) it.custom else "")
+                },
+                addresses = addresses.filter { it.alive && it.value.isNotBlank() }.map {
+                    val custom = it.type == CustomType && it.custom.isNotBlank()
+                    ContactAddress(it.value, "", if (custom || it.type != CustomType) it.type else StructuredPostal.TYPE_OTHER, if (custom) it.custom else "")
+                },
+                events = events.filter { it.alive && it.value.isNotBlank() }.map {
+                    val custom = it.type == CustomType && it.custom.isNotBlank()
+                    ContactEvent(it.value, "", if (custom || it.type != CustomType) it.type else Event.TYPE_OTHER, if (custom) it.custom else "")
+                },
+                websites = websites.filter { it.alive && it.value.isNotBlank() }.map { it.value },
+                note = note,
             )
+            val ok = ContactsWriter.save(context, existing, draft, photoChange, source)
+            if (ok && existing != null) {
+                val editable = groups.filter { !it.readOnly }
+                if (editable.isNotEmpty()) ContactsWriter.setGroupsFor(context, existing, groupSel, editable)
+            }
+            saving = false
             if (ok) {
                 view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                 data.invalidateContacts()
@@ -185,7 +401,7 @@ fun ContactEditorScreen(
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 BasicText(stringResource(title), style = IosType.headline.copy(color = colors.label, textAlign = TextAlign.Center))
             }
-            Box(Modifier.alpha(if (canSave) 1f else 0.4f)) {
+            Box(Modifier.alpha(if (canSave && !saving) 1f else 0.4f)) {
                 GlassTextButton(stringResource(R.string.done), onClick = { save() }, accent = colors.tint, bold = true)
             }
         }
@@ -195,9 +411,41 @@ fun ContactEditorScreen(
                 Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Avatar((given + " " + family).trim(), existing?.photoUri ?: existing?.thumbUri, 104.dp)
+                val bmp = photoPreview
+                if (bmp != null) {
+                    Box(Modifier.size(104.dp).clip(CircleShape)) {
+                        Image(bmp, null, Modifier.size(104.dp), contentScale = ContentScale.Crop)
+                    }
+                } else {
+                    Avatar(
+                        listOf(given, family).filter { it.isNotBlank() }.joinToString(" "),
+                        if (hasPhoto) existing?.photoUri ?: existing?.thumbUri else null,
+                        104.dp,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GlassTextButton(
+                        stringResource(if (hasPhoto) R.string.change_photo else R.string.add_photo),
+                        onClick = { photoPicker.launch("image/*") },
+                        accent = colors.tint,
+                    )
+                    if (hasPhoto) {
+                        GlassTextButton(
+                            stringResource(R.string.remove_photo),
+                            onClick = {
+                                photoBytes = null
+                                photoChange = ContactsWriter.PhotoChange.Remove
+                            },
+                        )
+                    }
+                }
             }
             EditorCard {
+                if (moreName) {
+                    EditorField(stringResource(R.string.name_prefix), prefix, { prefix = it }, capitalize = true)
+                    Hairline()
+                }
                 EditorField(
                     stringResource(R.string.first_name),
                     given,
@@ -206,62 +454,51 @@ fun ContactEditorScreen(
                     capitalize = true,
                 )
                 Hairline()
+                if (moreName) {
+                    EditorField(stringResource(R.string.middle_name), middle, { middle = it }, capitalize = true)
+                    Hairline()
+                }
                 EditorField(stringResource(R.string.last_name), family, { family = it }, capitalize = true)
                 Hairline()
+                if (moreName) {
+                    EditorField(stringResource(R.string.name_suffix), suffix, { suffix = it }, capitalize = true)
+                    Hairline()
+                    EditorField(stringResource(R.string.nickname), nickname, { nickname = it }, capitalize = true)
+                    Hairline()
+                }
                 EditorField(stringResource(R.string.company), company, { company = it }, capitalize = true)
-            }
-            Spacer(Modifier.height(18.dp))
-            EditorCard {
-                phones.forEach { entry ->
-                    key(entry.id) {
-                        EntryRow(entry, onGone = { phones.remove(entry) }) {
-                            PhoneEntryRow(
-                                entry = entry,
-                                autoFocus = entry.id == focusId,
-                                onRemove = {
-                                    tick()
-                                    entry.state.targetState = false
-                                },
-                            )
-                        }
+                Hairline()
+                EditorField(stringResource(R.string.job_title), jobTitle, { jobTitle = it }, capitalize = true)
+                if (!moreName) {
+                    Hairline()
+                    AddRow(stringResource(R.string.add_name_fields)) {
+                        tick()
+                        moreName = true
                     }
-                }
-                AddRow(stringResource(R.string.add_phone)) {
-                    tick()
-                    val e = FieldEntry(counter[0]++, "mobile", "", false)
-                    focusId = e.id
-                    phones.add(e)
                 }
             }
             Spacer(Modifier.height(18.dp))
-            EditorCard {
-                emails.forEach { entry ->
-                    key(entry.id) {
-                        EntryRow(entry, onGone = { emails.remove(entry) }) {
-                            Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                RemoveDot {
-                                    tick()
-                                    entry.state.targetState = false
-                                }
-                                EditorField(
-                                    stringResource(R.string.email),
-                                    entry.value,
-                                    { entry.value = it },
-                                    Modifier.weight(1f),
-                                    keyboardType = KeyboardType.Email,
-                                    autoFocus = entry.id == focusId,
-                                )
-                            }
-                        }
-                    }
-                }
-                AddRow(stringResource(R.string.add_email)) {
-                    tick()
-                    val e = FieldEntry(counter[0]++, "home", "", false)
-                    focusId = e.id
-                    emails.add(e)
-                }
-            }
+            EntryCard(
+                Kind.Phone, phones, counter, { focusId }, { focusId = it },
+                stringResource(R.string.phone), stringResource(R.string.add_phone), KeyboardType.Phone, ::tick,
+            )
+            Spacer(Modifier.height(18.dp))
+            EntryCard(
+                Kind.Email, emails, counter, { focusId }, { focusId = it },
+                stringResource(R.string.email), stringResource(R.string.add_email), KeyboardType.Email, ::tick,
+            )
+            Spacer(Modifier.height(18.dp))
+            EntryCard(
+                Kind.Address, addresses, counter, { focusId }, { focusId = it },
+                stringResource(R.string.address), stringResource(R.string.add_address), KeyboardType.Text, ::tick,
+            )
+            Spacer(Modifier.height(18.dp))
+            EntryCard(
+                Kind.Event, events, counter, { focusId }, { focusId = it },
+                stringResource(R.string.event_date), stringResource(R.string.add_event), KeyboardType.Text, ::tick,
+            )
+            Spacer(Modifier.height(18.dp))
+            WebsiteCard(websites, counter, { focusId }, { focusId = it }, ::tick)
             Spacer(Modifier.height(18.dp))
             EditorCard {
                 EditorField(
@@ -273,20 +510,204 @@ fun ContactEditorScreen(
                     capitalize = true,
                 )
             }
+            val editableGroups = groups.filter { !it.readOnly }
+            if (existing != null && editableGroups.isNotEmpty()) {
+                Spacer(Modifier.height(18.dp))
+                EditorCard {
+                    editableGroups.forEachIndexed { index, g ->
+                        Row(
+                            Modifier.fillMaxWidth().height(50.dp)
+                                .clickable { groupSel = if (g.id in groupSel) groupSel - g.id else groupSel + g.id }
+                                .padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            BasicText(g.title, style = IosType.body.copy(color = colors.label), modifier = Modifier.weight(1f))
+                            if (g.id in groupSel) {
+                                Image(Icons.Filled.Check, null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(colors.tint))
+                            }
+                        }
+                        if (index < editableGroups.lastIndex) Hairline()
+                    }
+                }
+            }
+            if (existing == null && sources.size > 1) {
+                Spacer(Modifier.height(18.dp))
+                EditorCard {
+                    Box {
+                        Row(
+                            Modifier.fillMaxWidth().height(54.dp).clickable { sourceMenu = true }.padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            BasicText(stringResource(R.string.save_to), style = IosType.body.copy(color = colors.label), modifier = Modifier.weight(1f))
+                            BasicText(source?.let { sourceTitle(it) }.orEmpty(), style = IosType.body.copy(color = colors.secondaryLabel), maxLines = 1)
+                        }
+                        GlassMenu(
+                            expanded = sourceMenu,
+                            onDismiss = { sourceMenu = false },
+                            alignment = Alignment.TopEnd,
+                            offsetY = 48.dp,
+                            width = 250.dp,
+                            items = sources.map { s -> MenuItem(sourceTitle(s), checked = s.key == source?.key) { chosenSource = s } },
+                        )
+                    }
+                }
+            }
             if (existing != null) {
                 Spacer(Modifier.height(18.dp))
                 EditorCard {
-                    ActionRow(stringResource(R.string.delete_contact), destructive = true) {
-                        scope.launch {
-                            ContactsWriter.delete(context, existing.id)
-                            data.invalidateContacts(existing.id)
-                            nav.pop()
-                        }
-                    }
+                    ActionRow(stringResource(R.string.delete_contact), destructive = true) { confirmDelete = true }
                 }
             }
             Spacer(Modifier.height(72.dp))
         }
+    }
+    if (confirmDelete && existing != null) {
+        ConfirmSheet(
+            title = stringResource(R.string.delete_one_title),
+            message = stringResource(R.string.delete_one_body),
+            confirmLabel = stringResource(R.string.delete_contact),
+            cancelLabel = stringResource(R.string.cancel),
+            onConfirm = {
+                confirmDelete = false
+                scope.launch {
+                    ContactsWriter.delete(context, existing.id)
+                    data.invalidateContacts(existing.id)
+                    nav.pop()
+                }
+            },
+            onDismiss = { confirmDelete = false },
+        )
+    }
+}
+
+@Composable
+fun sourceTitle(s: ContactSource): String =
+    if (s.isDevice) stringResource(R.string.device_storage) else s.name.ifEmpty { s.type }
+
+@Composable
+private fun EntryCard(
+    kind: Kind,
+    list: MutableList<FieldEntry>,
+    counter: IntArray,
+    focusId: () -> Int,
+    setFocus: (Int) -> Unit,
+    fieldLabel: String,
+    addLabel: String,
+    keyboard: KeyboardType,
+    tick: () -> Unit,
+) {
+    EditorCard {
+        list.forEach { entry ->
+            key(entry.id) {
+                EntryRow(entry, onGone = { list.remove(entry) }) {
+                    Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RemoveDot {
+                            tick()
+                            entry.state.targetState = false
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        TypeChip(kind, entry)
+                        if (kind == Kind.Event) {
+                            val context = LocalContext.current
+                            val colors = Ios.colors
+                            Box(
+                                Modifier.weight(1f).heightIn(min = 54.dp)
+                                    .clickable { pickDate(context, entry.value) { entry.value = it } }
+                                    .padding(horizontal = 16.dp),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                BasicText(
+                                    if (entry.value.isEmpty()) fieldLabel else eventDateText(entry.value),
+                                    style = IosType.body.copy(color = if (entry.value.isEmpty()) colors.secondaryLabel else colors.label),
+                                )
+                            }
+                        } else {
+                            EditorField(
+                                fieldLabel,
+                                entry.value,
+                                { entry.value = it },
+                                Modifier.weight(1f),
+                                keyboardType = keyboard,
+                                autoFocus = entry.id == focusId(),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        val context = LocalContext.current
+        AddRow(addLabel) {
+            tick()
+            val e = FieldEntry(counter[0]++, defaultType(kind), "", "", false)
+            setFocus(e.id)
+            list.add(e)
+            if (kind == Kind.Event) pickDate(context, "") { e.value = it }
+        }
+    }
+}
+
+@Composable
+private fun WebsiteCard(
+    list: MutableList<FieldEntry>,
+    counter: IntArray,
+    focusId: () -> Int,
+    setFocus: (Int) -> Unit,
+    tick: () -> Unit,
+) {
+    EditorCard {
+        list.forEach { entry ->
+            key(entry.id) {
+                EntryRow(entry, onGone = { list.remove(entry) }) {
+                    Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RemoveDot {
+                            tick()
+                            entry.state.targetState = false
+                        }
+                        EditorField(
+                            stringResource(R.string.website),
+                            entry.value,
+                            { entry.value = it },
+                            Modifier.weight(1f),
+                            keyboardType = KeyboardType.Uri,
+                            autoFocus = entry.id == focusId(),
+                        )
+                    }
+                }
+            }
+        }
+        AddRow(stringResource(R.string.add_website)) {
+            tick()
+            val e = FieldEntry(counter[0]++, 0, "", "", false)
+            setFocus(e.id)
+            list.add(e)
+        }
+    }
+}
+
+@Composable
+private fun TypeChip(kind: Kind, entry: FieldEntry) {
+    val context = LocalContext.current
+    var menu by remember { mutableStateOf(false) }
+    val customTitle = stringResource(R.string.custom_label)
+    val items = typesOf(kind).map { t -> t to typeLabel(context, kind, t, "") }
+    Box {
+        LabelChip(typeLabel(context, kind, entry.type, entry.custom).ifEmpty { typeLabel(context, kind, otherType(kind), "") }) { menu = true }
+        GlassMenu(
+            expanded = menu,
+            onDismiss = { menu = false },
+            alignment = Alignment.TopStart,
+            offsetY = 36.dp,
+            width = 190.dp,
+            items = items.map { (t, text) -> MenuItem(text, checked = entry.type == t) { entry.type = t } } +
+                MenuItem(customTitle, checked = entry.type == CustomType) {
+                    askCustomLabel(context, customTitle, entry.custom) { label ->
+                        if (label.isNotEmpty()) {
+                            entry.custom = label
+                            entry.type = CustomType
+                        }
+                    }
+                },
+        )
     }
 }
 
@@ -322,46 +743,6 @@ private fun ColumnScope.EntryRow(entry: FieldEntry, onGone: () -> Unit, content:
             content()
             Hairline(52.dp)
         }
-    }
-}
-
-/** Localised name for a phone label key; custom labels the user typed are shown as they are. */
-@Composable
-fun labelText(label: String): String = when (label.trim().lowercase()) {
-    "", "mobile" -> stringResource(R.string.label_mobile)
-    "home" -> stringResource(R.string.label_home)
-    "work" -> stringResource(R.string.label_work)
-    "main" -> stringResource(R.string.label_main)
-    "other" -> stringResource(R.string.label_other)
-    else -> label
-}
-
-@Composable
-private fun PhoneEntryRow(entry: FieldEntry, autoFocus: Boolean, onRemove: () -> Unit) {
-    var menu by remember { mutableStateOf(false) }
-    val items = PhoneLabels.all.map { l -> l to labelText(l) }
-    Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        RemoveDot(onRemove)
-        Spacer(Modifier.width(10.dp))
-        Box {
-            LabelChip(labelText(entry.label)) { menu = true }
-            GlassMenu(
-                expanded = menu,
-                onDismiss = { menu = false },
-                alignment = Alignment.TopStart,
-                offsetY = 36.dp,
-                width = 190.dp,
-                items = items.map { (l, text) -> MenuItem(text, checked = entry.label == l) { entry.label = l } },
-            )
-        }
-        EditorField(
-            stringResource(R.string.phone),
-            entry.value,
-            { entry.value = it },
-            Modifier.weight(1f),
-            keyboardType = KeyboardType.Phone,
-            autoFocus = autoFocus,
-        )
     }
 }
 

@@ -59,6 +59,7 @@ object SettingsTint {
     val Pink = Color(0xFFFF2D55)
     val Yellow = Color(0xFFFFB800)
     val Gray = Color(0xFF8E8E93)
+    val Red = Color(0xFFFF3B30)
 }
 
 @Composable

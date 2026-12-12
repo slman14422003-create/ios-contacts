@@ -144,8 +144,14 @@ class AppData {
         }
     }
 
-    private fun visible(list: List<Contact>): List<Contact> =
-        if (AppSettings.hideNoNumber) list.filter { it.phones.isNotEmpty() } else list
+    private fun visible(list: List<Contact>): List<Contact> {
+        var out = list
+        if (AppSettings.hideNoNumber) out = out.filter { it.phones.isNotEmpty() }
+        val hidden = AppSettings.hiddenSources
+        // A contact stays visible while at least one of its cards lives in a source that is not hidden.
+        if (hidden.isNotEmpty()) out = out.filter { it.sources.isEmpty() || it.sources.any { s -> s !in hidden } }
+        return out
+    }
 
     fun onResume(context: Context) {
         resumeCount++

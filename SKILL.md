@@ -10,5 +10,17 @@ description: Progress log for the ios-contacts Android project (com.iosphone.app
 - Instant sync with Phone: ContactsWriter (save, delete, deleteMany, merge, setStarred) calls changed() -> ContactCache.syncNow() and SuiteBridge.notifyContactsChanged() (debounced 150ms). New ContactsBridge handler registered in ContactsApp so the app also receives the signal from Phone/Messages (before, SuiteBridge.handler was null here and every message was rejected).
 - core/ is identical to ios-phone's core/: ACTION_CONTACTS_CHANGED, syncNow(), faster debounce. Keep both copies in sync.
 
+- Audit + Simple-Contacts port (this round):
+  - Data loss fixed: saving a contact no longer drops prefix/middle/suffix, phonetic name, job title, nickname, phone/email types and custom labels (the old code turned every label into "other" on Arabic devices). ContactsWriter.save(context, existing, Draft, PhotoChange, account); IM, ringtone, groups and other apps' rows are never touched by a save.
+  - Contact model now has: prefix, middle, suffix, nickname, jobTitle, addresses, events (birthday/anniversary), websites, ims, groupIds, sources, ringtone. ContactPhone/ContactEmail keep `type` + `custom`.
+  - Editor rewritten: all fields above, type menus with custom labels, date picker, photo pick/remove, groups checklist, account chooser for new contacts, delete with confirmation, double-save guard, contacts hidden from the list are loaded from the provider (before, they were treated as new and duplicated).
+  - Detail screen: nickname, title, addresses (maps), websites, dates, IM, groups, ringtone picker, home-screen shortcut, send email, delete with confirmation; no longer closes by itself for contacts hidden by a filter.
+  - Groups (Settings > Groups): create, rename, delete, members add/remove, message/email the whole group. Selection bar "more": favourite/unfavourite, add to group, message, email.
+  - Contact sources screen: hide accounts, default account for new contacts/groups/imports (AppSettings.hiddenSources, defaultSource; AppData.visible filters).
+  - vCard: BOM, escapes and quoted-printable fixed; reads/writes nickname, title, addresses, birthday/anniversary, urls, photos; batched import (ContactsWriter.saveMany); streamed export, optional photos, export-all reads the provider so hidden contacts are included.
+  - Import from "open/share .vcf" no longer runs twice (effect restart cancelled it); search handles "+966 55", local 0-prefixed numbers, emails, addresses, notes; SideIndex crash on empty list; pick of a phone with no number is silent no more.
+  - New settings: show numbers under names, confirm before calling, export photos. New intent filters: SHOW_OR_CREATE_CONTACT (tel/mailto), QUICK_CONTACT. Arabic strings added for all new text and for the copy_* strings that were missing.
+- Not ported from Simple-Contacts (ideas for later): scheduled auto backup, import into a chosen account, social app actions (WhatsApp/Signal), blocked numbers screen, per-field visibility settings, IM editing.
+
 ## Notes
 - Not compiled in the sandbox: build in CI and fix any compile errors first.

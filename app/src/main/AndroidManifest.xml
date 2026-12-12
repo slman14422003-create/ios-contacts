@@ -86,6 +86,21 @@
                 <data android:mimeType="vnd.android.cursor.item/raw_contact" />
             </intent-filter>
 
+            <!-- "Add to contacts" for a phone number or e-mail address shown by another app. -->
+            <intent-filter>
+                <action android:name="com.android.contacts.action.SHOW_OR_CREATE_CONTACT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="tel" />
+                <data android:scheme="mailto" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.provider.action.QUICK_CONTACT" />
+                <action android:name="com.android.contacts.action.QUICK_CONTACT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="vnd.android.cursor.item/contact" />
+                <data android:mimeType="vnd.android.cursor.item/person" />
+            </intent-filter>
+
             <!-- Let other apps pick a contact, a phone number or an e-mail address. -->
             <intent-filter>
                 <action android:name="android.intent.action.PICK" />

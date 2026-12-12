@@ -61,6 +61,7 @@ import com.iosphone.app.ui.contacts.ContactSelection
 import com.iosphone.app.ui.contacts.ContactsScreen
 import com.iosphone.app.ui.contacts.SelectionBar
 import com.iosphone.app.ui.theme.Ios
+import kotlinx.coroutines.launch
 
 class ContactsViewModel : ViewModel() {
     var query by mutableStateOf("")
@@ -92,12 +93,13 @@ fun ContactsContent(
     val canRead = context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
     val canWrite = context.checkSelfPermission(Manifest.permission.WRITE_CONTACTS) == PackageManager.PERMISSION_GRANTED
     val tick = data.version + data.resumeCount
+    val importScope = androidx.compose.runtime.rememberCoroutineScope()
     LaunchedEffect(request, data.loaded, data.contacts, canRead, canWrite, tick) {
         val r = request ?: return@LaunchedEffect
         when (r) {
             is ContactsRequest.New -> {
                 nav.stack.clear()
-                nav.push(Route.Editor(null, r.number, r.name, r.email, r.company, r.note))
+                nav.push(Route.Editor(null, r.number, r.name, r.email, r.company, r.note, r.jobTitle, r.address))
                 onRequestHandled()
             }
             is ContactsRequest.Open -> {
@@ -126,15 +128,19 @@ fun ContactsContent(
                 nav.stack.clear()
                 nav.push(
                     if (existing != null) Route.Editor(existing.id, null)
-                    else Route.Editor(null, r.number, r.name, r.email, r.company, r.note),
+                    else Route.Editor(null, r.number, r.name, r.email, r.company, r.note, r.jobTitle, r.address),
                 )
                 onRequestHandled()
             }
             is ContactsRequest.ImportVcard -> if (canWrite) {
-                val count = ContactIntents.importVcard(context, r.uri)
-                val text = if (count > 0) context.getString(R.string.vcard_imported, count) else context.getString(R.string.vcard_failed)
-                Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+                // Mark the request done first and import outside this effect: importing changes data.contacts, which
+                // restarts the effect, and a restart would cancel the import half way and then run it a second time.
                 onRequestHandled()
+                importScope.launch {
+                    val count = ContactIntents.importVcard(context, r.uri)
+                    val text = if (count > 0) context.getString(R.string.vcard_imported, count) else context.getString(R.string.vcard_failed)
+                    Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+                }
             }
         }
         Unit

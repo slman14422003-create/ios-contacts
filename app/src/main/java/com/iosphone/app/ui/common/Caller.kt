@@ -62,12 +62,13 @@ fun rememberCaller(simOverride: () -> PhoneAccountHandle? = { null }): (String) 
     val context = LocalContext.current
     val override by rememberUpdatedState(simOverride)
     var pending by remember { mutableStateOf<String?>(null) }
+    var confirm by remember { mutableStateOf<String?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val number = pending
         pending = null
         if (granted && number != null) dispatchCall(context, number, override())
     }
-    return remember(context, launcher) {
+    val start = remember(context, launcher) {
         { number: String ->
             if (context.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
                 dispatchCall(context, number, override())
@@ -76,5 +77,22 @@ fun rememberCaller(simOverride: () -> PhoneAccountHandle? = { null }): (String) 
                 launcher.launch(Manifest.permission.CALL_PHONE)
             }
         }
+    }
+    confirm?.let { number ->
+        ConfirmSheet(
+            title = androidx.compose.ui.res.stringResource(com.iosphone.app.R.string.call_confirm_title),
+            message = com.iosphone.app.util.PhoneFormat.format(number),
+            confirmLabel = androidx.compose.ui.res.stringResource(com.iosphone.app.R.string.call_action),
+            cancelLabel = androidx.compose.ui.res.stringResource(com.iosphone.app.R.string.cancel),
+            confirmColor = com.iosphone.app.ui.theme.Ios.colors.tint,
+            onConfirm = {
+                confirm = null
+                start(number)
+            },
+            onDismiss = { confirm = null },
+        )
+    }
+    return remember(start) {
+        { number: String -> if (AppSettings.confirmCall) confirm = number else start(number) }
     }
 }

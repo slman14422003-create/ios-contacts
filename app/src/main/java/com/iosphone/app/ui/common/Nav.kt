@@ -21,12 +21,18 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.iosphone.app.ui.contacts.ContactDetailScreen
 import com.iosphone.app.ui.contacts.ContactEditorScreen
 import com.iosphone.app.ui.contacts.DuplicatesScreen
+import com.iosphone.app.ui.contacts.GroupScreen
+import com.iosphone.app.ui.contacts.GroupsScreen
+import com.iosphone.app.ui.contacts.SourcesScreen
 import com.iosphone.app.ui.contacts.SettingsScreen
 
 sealed interface Route {
     data class ContactDetail(val id: Long) : Route
     data object Settings : Route
     data object Duplicates : Route
+    data object Groups : Route
+    data object Sources : Route
+    data class Group(val id: Long) : Route
     data class Editor(
         val id: Long?,
         val number: String?,
@@ -34,6 +40,8 @@ sealed interface Route {
         val email: String? = null,
         val company: String? = null,
         val note: String? = null,
+        val jobTitle: String? = null,
+        val address: String? = null,
     ) : Route
 }
 
@@ -92,6 +100,9 @@ fun RouteLayer(nav: Nav, modifier: Modifier = Modifier) {
                     is Route.ContactDetail -> ContactDetailScreen(route.id)
                     is Route.Settings -> SettingsScreen()
                     is Route.Duplicates -> DuplicatesScreen()
+                    is Route.Groups -> GroupsScreen()
+                    is Route.Sources -> SourcesScreen()
+                    is Route.Group -> GroupScreen(route.id)
                     is Route.Editor -> ContactEditorScreen(
                         route.id,
                         route.number,
@@ -99,6 +110,8 @@ fun RouteLayer(nav: Nav, modifier: Modifier = Modifier) {
                         route.email,
                         route.company,
                         route.note,
+                        route.jobTitle,
+                        route.address,
                     )
                 }
             }

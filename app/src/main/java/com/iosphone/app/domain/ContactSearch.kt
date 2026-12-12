@@ -12,6 +12,7 @@ object ContactSearch {
         val initials: String,
         val company: String,
         val digits: List<String>,
+        val extra: String,
     )
 
     @Volatile private var cacheSrc: List<Contact>? = null
@@ -50,8 +51,12 @@ object ContactSearch {
                 t,
                 nameTokens.joinToString(""),
                 nameTokens.joinToString("") { it.take(1) },
-                normalize(c.company),
+                normalize(c.company + " " + c.jobTitle),
                 c.phones.map { p -> normalize(p.number).filter { it.isDigit() } },
+                normalize(
+                    (c.emails.map { it.address } + c.addresses.map { it.text } + c.websites + listOf(c.note, c.prefix, c.middle, c.suffix))
+                        .joinToString(" "),
+                ),
             )
         }
         cache = built
@@ -108,6 +113,9 @@ object ContactSearch {
         val qTokens = q.split(' ').filter { it.isNotEmpty() }
         val qDigits = q.filter { it.isDigit() }
         val qJoined = qTokens.joinToString("")
+        // "+966 55", "(055) 123-45" and "٠٥٥١٢٣" are all phone searches: punctuation and the plus sign do not count.
+        val phoneLike = qDigits.length >= 2 && q.all { it.isDigit() || it in "+-()./ *#" }
+        val qLocal = qDigits.trimStart('0').takeIf { it.length >= 5 && it != qDigits }
         val scored = ArrayList<Pair<Int, Contact>>()
         for (e in entries(all)) {
             var score = 0
@@ -122,11 +130,13 @@ object ContactSearch {
                 if (all0) score = sum / qTokens.size
                 if (score == 0 && qJoined.length in 2..4 && e.initials.startsWith(qJoined)) score = 55
                 if (score == 0 && qJoined.length >= 3 && e.joined.contains(qJoined)) score = 50
-                if (score == 0 && e.company.isNotEmpty() && qTokens.all { e.company.contains(it) }) score = 30
+                if (score == 0 && e.company.isNotBlank() && qTokens.all { e.company.contains(it) }) score = 30
+                if (score == 0 && e.extra.isNotBlank() && qJoined.length >= 3 && qTokens.all { e.extra.contains(it) }) score = 25
             }
-            if (qDigits.length >= 2 && qDigits.length == qJoined.length) {
+            if (phoneLike) {
                 for (d in e.digits) {
-                    val s = if (d.startsWith(qDigits)) 80 else if (d.contains(qDigits)) 70 else 0
+                    var s = if (d.startsWith(qDigits)) 80 else if (d.contains(qDigits)) 70 else 0
+                    if (s == 0 && qLocal != null && d.contains(qLocal)) s = 65
                     if (s > score) score = s
                 }
             }

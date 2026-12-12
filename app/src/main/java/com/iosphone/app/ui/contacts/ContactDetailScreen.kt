@@ -6,7 +6,15 @@ import com.iosphone.app.ui.theme.ltr
 import android.content.Intent
 import android.net.Uri
 import android.provider.ContactsContract
+import android.app.Activity
+import android.media.RingtoneManager
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
+import com.iosphone.app.ui.common.ConfirmSheet
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.iosphone.app.R
 import com.iosphone.app.data.Contact
+import com.iosphone.app.data.ContactGroup
 import com.iosphone.app.data.ContactsRepository
 import com.iosphone.app.data.ContactsWriter
 import com.iosphone.app.data.LocalAppData
@@ -73,13 +82,17 @@ fun ContactDetailScreen(id: Long) {
     val context = LocalContext.current
     val cached = data.contactById(id)
     var seed by remember(id) { mutableStateOf<Contact?>(null) }
-    LaunchedEffect(id) {
-        if (cached == null && seed == null) seed = ContactsRepository.loadOne(context, id)
+    // A contact the list does not show (hidden by a filter, or the list is still loading) is read from the provider.
+    // The screen closes only when the provider no longer has it either (deleted).
+    LaunchedEffect(id, cached == null) {
+        if (cached == null && seed == null) {
+            seed = runCatching { ContactsRepository.loadOne(context, id) }.getOrNull()
+            if (seed == null) nav.pop()
+        }
     }
-    val contact = cached ?: if (data.loaded) null else seed
+    val contact = cached ?: seed
     if (contact == null) {
         Box(Modifier.fillMaxSize().background(if (colors.dark) colors.background else colors.grouped))
-        if (data.loaded) LaunchedEffect(Unit) { nav.pop() }
         return
     }
     ContactDetailContent(contact)
@@ -107,6 +120,21 @@ private fun ContactDetailContent(contact: Contact) {
     var emailMenu by remember { mutableStateOf(-1) }
     var noteMenu by remember { mutableStateOf(false) }
     val nameSource = remember { MutableInteractionSource() }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val groups by produceState<List<ContactGroup>>(emptyList(), contact.groupIds) { value = ContactsRepository.groups(context) }
+    val ringtoneLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            @Suppress("DEPRECATION")
+            val picked = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            val isDefault = picked == null || picked == android.provider.Settings.System.DEFAULT_RINGTONE_URI
+            scope.launch {
+                ContactsWriter.setRingtone(context, contact.id, if (isDefault) null else picked.toString())
+                data.invalidateContacts(contact.id)
+            }
+        }
+    }
+    val addedMsg = stringResource(R.string.added_to_group)
+    val addFailMsg = stringResource(R.string.add_to_group_failed)
 
     Column(Modifier.fillMaxSize().background(screenBg).verticalScroll(rememberScrollState()).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -138,9 +166,17 @@ private fun ContactDetailContent(contact: Contact) {
                     ),
             )
             QuickMenu(expanded = nameMenu, onDismiss = { nameMenu = false }, contact = contact, number = null)
-            if (contact.company.isNotEmpty()) {
+            if (contact.nickname.isNotEmpty()) {
                 BasicText(
-                    contact.company,
+                    "\u201C" + contact.nickname + "\u201D",
+                    style = IosType.body.copy(color = colors.secondaryLabel, textAlign = TextAlign.Center),
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp),
+                )
+            }
+            val org = listOf(contact.jobTitle, contact.company).filter { it.isNotEmpty() }.joinToString(", ")
+            if (org.isNotEmpty()) {
+                BasicText(
+                    org,
                     style = IosType.body.copy(color = colors.secondaryLabel, textAlign = TextAlign.Center),
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp),
                 )
@@ -186,7 +222,7 @@ private fun ContactDetailContent(contact: Contact) {
                             ),
                         )
                         Column(Modifier.weight(1f)) {
-                            BasicText(labelText(phone.label), style = IosType.footnote.copy(color = colors.secondaryLabel))
+                            BasicText(phone.label, style = IosType.footnote.copy(color = colors.secondaryLabel))
                             BasicText(
                                 PhoneFormat.format(phone.number),
                                 style = IosType.body.copy(color = if (colors.dark) colors.label else colors.tint).ltr(),
@@ -248,6 +284,74 @@ private fun ContactDetailContent(contact: Contact) {
             }
             Spacer(Modifier.height(12.dp))
         }
+        if (contact.addresses.isNotEmpty()) {
+            Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(cardShape).background(colors.card)) {
+                contact.addresses.forEachIndexed { index, address ->
+                    Column(
+                        Modifier.fillMaxWidth().combinedClickable(
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(address.text))))
+                                }
+                            },
+                            onLongClick = {
+                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                QuickCopy.text(context, address.text)
+                            },
+                        ).padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        BasicText(address.label, style = IosType.footnote.copy(color = colors.secondaryLabel))
+                        BasicText(address.text, style = IosType.body.copy(color = if (colors.dark) colors.label else colors.tint))
+                    }
+                    if (index < contact.addresses.lastIndex) Hairline()
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+        if (contact.websites.isNotEmpty()) {
+            Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(cardShape).background(colors.card)) {
+                contact.websites.forEachIndexed { index, site ->
+                    Column(
+                        Modifier.fillMaxWidth().combinedClickable(
+                            onClick = {
+                                val url = if (site.contains("://")) site else "http://$site"
+                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                            },
+                            onLongClick = {
+                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                                QuickCopy.text(context, site)
+                            },
+                        ).padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        BasicText(stringResource(R.string.website), style = IosType.footnote.copy(color = colors.secondaryLabel))
+                        BasicText(site, style = IosType.body.copy(color = if (colors.dark) colors.label else colors.tint))
+                    }
+                    if (index < contact.websites.lastIndex) Hairline()
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+        if (contact.events.isNotEmpty() || contact.ims.isNotEmpty()) {
+            Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(cardShape).background(colors.card)) {
+                val rows = contact.events.map { it.label to eventDateText(it.date) } + contact.ims.map { it.label to it.value }
+                rows.forEachIndexed { index, (label, text) ->
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        BasicText(label, style = IosType.footnote.copy(color = colors.secondaryLabel))
+                        BasicText(text, style = IosType.body.copy(color = colors.label))
+                    }
+                    if (index < rows.lastIndex) Hairline()
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+        val memberOf = groups.filter { it.id in contact.groupIds }
+        if (memberOf.isNotEmpty()) {
+            Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(cardShape).background(colors.card).padding(16.dp)) {
+                BasicText(stringResource(R.string.groups), style = IosType.footnote.copy(color = colors.secondaryLabel))
+                BasicText(memberOf.joinToString(", ") { it.title }, style = IosType.body.copy(color = colors.label))
+            }
+            Spacer(Modifier.height(12.dp))
+        }
         if (contact.note.isNotEmpty()) {
             Column(
                 Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(cardShape).background(colors.card)
@@ -272,7 +376,57 @@ private fun ContactDetailContent(contact: Contact) {
                 }
                 Hairline()
             }
+            if (contact.emails.isNotEmpty()) {
+                ActionRow(stringResource(R.string.send_email)) {
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + contact.emails.first().address)))
+                    }
+                }
+                Hairline()
+            }
             ActionRow(stringResource(R.string.share_contact)) { shareContact(context, contact) }
+            Hairline()
+            ActionRow(stringResource(R.string.add_to_group)) {
+                pickGroup(
+                    context,
+                    groups,
+                    onPick = { g ->
+                        scope.launch {
+                            val n = ContactsWriter.addToGroup(context, g, listOf(contact.id))
+                            Toast.makeText(context, if (n > 0) addedMsg else addFailMsg, Toast.LENGTH_SHORT).show()
+                            data.invalidateContacts(contact.id)
+                        }
+                    },
+                    onCreate = { name ->
+                        scope.launch {
+                            val acc = ContactsRepository.sources(context).let { list -> list.firstOrNull { it.key in contact.sources } ?: list.firstOrNull { it.isDevice } }
+                            val gid = ContactsWriter.createGroup(context, name, acc)
+                            val g = ContactsRepository.groups(context).firstOrNull { it.id == gid }
+                            val n = if (g != null) ContactsWriter.addToGroup(context, g, listOf(contact.id)) else 0
+                            Toast.makeText(context, if (n > 0) addedMsg else addFailMsg, Toast.LENGTH_SHORT).show()
+                            data.invalidateContacts(contact.id)
+                        }
+                    },
+                )
+            }
+            Hairline()
+            ActionRow(stringResource(R.string.set_ringtone)) {
+                val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                    putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_RINGTONE)
+                    putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                    putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                    putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, android.provider.Settings.System.DEFAULT_RINGTONE_URI)
+                    putExtra(
+                        RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,
+                        contact.ringtone?.let { Uri.parse(it) } ?: android.provider.Settings.System.DEFAULT_RINGTONE_URI,
+                    )
+                }
+                runCatching { ringtoneLauncher.launch(intent) }
+            }
+            if (ShortcutManagerCompat.isRequestPinShortcutSupported(context)) {
+                Hairline()
+                ActionRow(stringResource(R.string.add_to_home)) { pinShortcut(context, contact) }
+            }
             Hairline()
             ActionRow(
                 stringResource(if (contact.starred) R.string.remove_favorite else R.string.add_favorite),
@@ -288,8 +442,50 @@ private fun ContactDetailContent(contact: Contact) {
                     com.iosphone.app.telecom.PhoneLink.openCallInfo(context, first.number, flight())
                 }
             }
+            Hairline()
+            ActionRow(stringResource(R.string.delete_contact), destructive = true) { confirmDelete = true }
+        }
+        if (confirmDelete) {
+            ConfirmSheet(
+                title = stringResource(R.string.delete_one_title),
+                message = stringResource(R.string.delete_one_body),
+                confirmLabel = stringResource(R.string.delete_contact),
+                cancelLabel = stringResource(R.string.cancel),
+                onConfirm = {
+                    confirmDelete = false
+                    scope.launch {
+                        ContactsWriter.delete(context, contact.id)
+                        data.invalidateContacts(contact.id)
+                        nav.pop()
+                    }
+                },
+                onDismiss = { confirmDelete = false },
+            )
         }
         Spacer(Modifier.height(48.dp))
+    }
+}
+
+private fun pinShortcut(context: android.content.Context, contact: Contact) {
+    runCatching {
+        val lookup = ContactsContract.Contacts.getLookupUri(contact.id, contact.lookupKey)
+        val intent = Intent(Intent.ACTION_VIEW, lookup).setClass(context, com.iosphone.app.ContactsActivity::class.java)
+        val photo = (contact.photoUri ?: contact.thumbUri)?.let { u ->
+            runCatching {
+                context.contentResolver.openInputStream(Uri.parse(u))?.use { android.graphics.BitmapFactory.decodeStream(it) }
+            }.getOrNull()
+        }
+        val icon = if (photo != null) {
+            IconCompat.createWithAdaptiveBitmap(photo)
+        } else {
+            IconCompat.createWithResource(context, R.mipmap.ic_contacts)
+        }
+        val info = ShortcutInfoCompat.Builder(context, "contact_" + contact.id)
+            .setShortLabel(contact.name)
+            .setIcon(icon)
+            .setIntent(intent)
+            .build()
+        ShortcutManagerCompat.requestPinShortcut(context, info, null)
     }
 }
 

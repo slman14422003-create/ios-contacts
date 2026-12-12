@@ -8,7 +8,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallMerge
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Dialpad
+import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.History
@@ -62,6 +67,16 @@ fun SettingsScreen() {
                 value = if (duplicateGroups > 0) duplicateGroups.toString() else null,
             ) { nav.push(Route.Duplicates) }
             SettingsRow(
+                title = stringResource(R.string.groups),
+                icon = Icons.Filled.Group,
+                iconColor = SettingsTint.Indigo,
+            ) { nav.push(Route.Groups) }
+            SettingsRow(
+                title = stringResource(R.string.contact_sources),
+                icon = Icons.Filled.Cloud,
+                iconColor = SettingsTint.Teal,
+            ) { nav.push(Route.Sources) }
+            SettingsRow(
                 title = stringResource(R.string.import_contacts),
                 icon = Icons.Filled.FileDownload,
                 iconColor = SettingsTint.Green,
@@ -70,8 +85,14 @@ fun SettingsScreen() {
                 title = stringResource(R.string.export_contacts),
                 icon = Icons.Filled.FileUpload,
                 iconColor = SettingsTint.Orange,
+            ) { transfer.exportAll() }
+            SettingsToggleRow(
+                title = stringResource(R.string.export_photos),
+                icon = Icons.Filled.Image,
+                iconColor = SettingsTint.Pink,
+                checked = AppSettings.exportPhotos,
                 last = true,
-            ) { transfer.exportFile(data.contacts) }
+            ) { AppSettings.changeExportPhotos(it) }
         }
 
         SettingsGroup(header = stringResource(R.string.contacts_list)) {
@@ -94,11 +115,23 @@ fun SettingsScreen() {
                 icon = Icons.Filled.Phone,
                 iconColor = SettingsTint.Teal,
                 checked = AppSettings.hideNoNumber,
-                last = true,
             ) {
                 AppSettings.changeHideNoNumber(it)
                 data.invalidate()
             }
+            SettingsToggleRow(
+                title = stringResource(R.string.show_numbers),
+                icon = Icons.Filled.Dialpad,
+                iconColor = SettingsTint.Blue,
+                checked = AppSettings.showNumbers,
+            ) { AppSettings.changeShowNumbers(it) }
+            SettingsToggleRow(
+                title = stringResource(R.string.confirm_call),
+                icon = Icons.Filled.Call,
+                iconColor = SettingsTint.Green,
+                checked = AppSettings.confirmCall,
+                last = true,
+            ) { AppSettings.changeConfirmCall(it) }
         }
 
         SettingsGroup(footer = stringResource(R.string.show_frequent_footer)) {

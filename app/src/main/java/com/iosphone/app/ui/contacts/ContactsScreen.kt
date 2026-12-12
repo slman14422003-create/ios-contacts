@@ -485,13 +485,22 @@ fun ContactRow(
             }
             Avatar(c.name, c.thumbUri, 50.dp)
             Spacer(Modifier.width(12.dp))
-            BasicText(
-                text,
-                style = IosType.body.copy(color = colors.label, fontSize = 17.sp, fontWeight = FontWeight.SemiBold).autoDir(),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
+            Column(Modifier.weight(1f)) {
+                BasicText(
+                    text,
+                    style = IosType.body.copy(color = colors.label, fontSize = 17.sp, fontWeight = FontWeight.SemiBold).autoDir(),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (AppSettings.showNumbers && c.phones.isNotEmpty()) {
+                    BasicText(
+                        PhoneFormat.format(c.phones.first().number),
+                        style = IosType.footnote.copy(color = colors.secondaryLabel).ltr(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
             Spacer(Modifier.width(8.dp))
             Image(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -557,7 +566,7 @@ private fun SideIndex(
         fun pick(y: Float) {
             fingerY = y
             val list = currentLetters
-            val idx = ((y - topPx) / slotPx).toInt().coerceIn(0, list.size - 1)
+            val idx = ((y - topPx) / slotPx).toInt().coerceIn(0, maxOf(list.size - 1, 0))
             if (idx != lastIndex) {
                 lastIndex = idx
                 val tick = if (android.os.Build.VERSION.SDK_INT >= 34) {

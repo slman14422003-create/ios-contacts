@@ -33,6 +33,7 @@ fun ConfirmSheet(
     cancelLabel: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    confirmColor: androidx.compose.ui.graphics.Color? = null,
 ) {
     val colors = Ios.colors
     Dialog(
@@ -73,7 +74,7 @@ fun ConfirmSheet(
                         Modifier.fillMaxWidth().height(58.dp).iosRow(onConfirm),
                         contentAlignment = Alignment.Center,
                     ) {
-                        BasicText(confirmLabel, style = IosType.body.copy(color = colors.red, fontSize = 20.sp))
+                        BasicText(confirmLabel, style = IosType.body.copy(color = confirmColor ?: colors.red, fontSize = 20.sp))
                     }
                 }
                 Spacer(Modifier.height(8.dp))

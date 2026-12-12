@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +50,8 @@ fun SelectionBar(selection: ContactSelection, modifier: Modifier = Modifier) {
     var confirm by remember { mutableStateOf(false) }
     val count = selection.ids.size
     val enabled = count > 0
+    val addedMsg = stringResource(R.string.added_to_group)
+    val failMsg = stringResource(R.string.add_to_group_failed)
 
     Row(
         modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp),
@@ -84,6 +87,16 @@ fun SelectionBar(selection: ContactSelection, modifier: Modifier = Modifier) {
         ) {
             Image(Icons.Filled.FileUpload, null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(colors.label))
         }
+        GlassBox(
+            shape = RoundedCornerShape(31.dp),
+            modifier = Modifier
+                .size(62.dp)
+                .alpha(if (enabled) 1f else 0.4f)
+                .pressable(enabled = enabled) { showMore(context, selection, data, scope, addedMsg, failMsg) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(Icons.Filled.MoreHoriz, null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(colors.label))
+        }
     }
 
     if (confirm) {
@@ -104,4 +117,80 @@ fun SelectionBar(selection: ContactSelection, modifier: Modifier = Modifier) {
             onDismiss = { confirm = false },
         )
     }
+}
+
+private fun showMore(
+    context: android.content.Context,
+    selection: ContactSelection,
+    data: com.iosphone.app.data.AppData,
+    scope: kotlinx.coroutines.CoroutineScope,
+    addedMsg: String,
+    failMsg: String,
+) {
+    val labels = arrayOf(
+        context.getString(R.string.add_favorite),
+        context.getString(R.string.remove_favorite),
+        context.getString(R.string.add_to_group),
+        context.getString(R.string.send_message),
+        context.getString(R.string.send_email),
+    )
+    android.app.AlertDialog.Builder(context)
+        .setItems(labels) { _, which ->
+            val ids = selection.ids.toList()
+            val picked = ids.mapNotNull { data.contactById(it) }
+            when (which) {
+                0, 1 -> scope.launch {
+                    ContactsWriter.setStarredMany(context, ids, which == 0)
+                    data.invalidateContacts(*ids.toLongArray())
+                    selection.stop()
+                }
+                2 -> scope.launch {
+                    val groups = com.iosphone.app.data.ContactsRepository.groups(context)
+                    pickGroup(
+                        context,
+                        groups,
+                        onPick = { g ->
+                            scope.launch {
+                                val n = ContactsWriter.addToGroup(context, g, ids)
+                                android.widget.Toast.makeText(context, if (n > 0) addedMsg else failMsg, android.widget.Toast.LENGTH_SHORT).show()
+                                data.invalidateContacts(*ids.toLongArray())
+                                selection.stop()
+                            }
+                        },
+                        onCreate = { name ->
+                            scope.launch {
+                                val account = com.iosphone.app.data.ContactsRepository.sources(context).firstOrNull { it.isDevice }
+                                val gid = ContactsWriter.createGroup(context, name, account)
+                                val g = com.iosphone.app.data.ContactsRepository.groups(context).firstOrNull { it.id == gid }
+                                val n = if (g != null) ContactsWriter.addToGroup(context, g, ids) else 0
+                                android.widget.Toast.makeText(context, if (n > 0) addedMsg else failMsg, android.widget.Toast.LENGTH_SHORT).show()
+                                data.invalidateContacts(*ids.toLongArray())
+                                selection.stop()
+                            }
+                        },
+                    )
+                }
+                3 -> {
+                    val numbers = picked.mapNotNull { it.phones.firstOrNull()?.number }
+                    if (numbers.isNotEmpty()) {
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + numbers.joinToString(";"))),
+                            )
+                        }
+                    }
+                }
+                4 -> {
+                    val addresses = picked.mapNotNull { it.emails.firstOrNull()?.address }
+                    if (addresses.isNotEmpty()) {
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:" + addresses.joinToString(","))),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        .show()
 }

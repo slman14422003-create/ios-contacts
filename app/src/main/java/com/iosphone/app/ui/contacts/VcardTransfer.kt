@@ -13,7 +13,10 @@ import androidx.compose.ui.platform.LocalContext
 import com.iosphone.app.ContactIntents
 import com.iosphone.app.R
 import com.iosphone.app.VCards
+import com.iosphone.app.data.AppSettings
 import com.iosphone.app.data.Contact
+import com.iosphone.app.data.ContactPhotos
+import com.iosphone.app.data.ContactsRepository
 import com.iosphone.app.data.LocalAppData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -22,6 +25,7 @@ import kotlinx.coroutines.withContext
 class VcardTransfer(
     val importFile: () -> Unit,
     val exportFile: (List<Contact>) -> Unit,
+    val exportAll: () -> Unit,
 )
 
 @Composable
@@ -30,6 +34,7 @@ fun rememberVcardTransfer(): VcardTransfer {
     val data = LocalAppData.current
     val scope = rememberCoroutineScope()
     var pending by remember { mutableStateOf<List<Contact>>(emptyList()) }
+    var pendingAll by remember { mutableStateOf(false) }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -43,12 +48,22 @@ fun rememberVcardTransfer(): VcardTransfer {
     }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/x-vcard")) { uri ->
         if (uri != null) {
-            val list = pending
+            val all = pendingAll
+            val chosen = pending
             scope.launch {
+                // "Export all" reads the provider itself, so contacts hidden from the list (no number, hidden account) are kept.
+                val list = if (all) runCatching { ContactsRepository.load(context) }.getOrDefault(emptyList()) else chosen
+                val withPhotos = AppSettings.exportPhotos
                 val ok = withContext(Dispatchers.IO) {
                     runCatching {
-                        context.contentResolver.openOutputStream(uri)?.use {
-                            it.write(VCards.write(list).toByteArray(Charsets.UTF_8))
+                        context.contentResolver.openOutputStream(uri)?.use { stream ->
+                            val writer = stream.bufferedWriter(Charsets.UTF_8)
+                            VCards.writeTo(
+                                writer,
+                                list,
+                                if (withPhotos) { c -> if (c.photoUri != null || c.thumbUri != null) ContactPhotos.forExport(context, c.id) else null } else null,
+                            )
+                            writer.flush()
                         } != null
                     }.getOrDefault(false)
                 }
@@ -65,8 +80,13 @@ fun rememberVcardTransfer(): VcardTransfer {
                     Toast.makeText(context, context.getString(R.string.no_results), Toast.LENGTH_SHORT).show()
                 } else {
                     pending = list
+                    pendingAll = false
                     exportLauncher.launch("contacts.vcf")
                 }
+            },
+            exportAll = {
+                pendingAll = true
+                exportLauncher.launch("contacts.vcf")
             },
         )
     }

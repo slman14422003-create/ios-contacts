@@ -27,6 +27,16 @@ object AppSettings {
         private set
     var showFrequent by mutableStateOf(false)
         private set
+    var hiddenSources by mutableStateOf<Set<String>>(emptySet())
+        private set
+    var exportPhotos by mutableStateOf(true)
+        private set
+    var showNumbers by mutableStateOf(false)
+        private set
+    var confirmCall by mutableStateOf(false)
+        private set
+    var defaultSource by mutableStateOf("")
+        private set
 
     fun init(context: Context) {
         if (prefs != null) return
@@ -40,6 +50,11 @@ object AppSettings {
         nameFormat = p.getInt("name_format", 0)
         showFavorites = p.getBoolean("show_favorites", false)
         showFrequent = p.getBoolean("show_frequent", false)
+        hiddenSources = p.getStringSet("hidden_sources", emptySet())?.toSet().orEmpty()
+        exportPhotos = p.getBoolean("export_photos", true)
+        showNumbers = p.getBoolean("show_numbers", false)
+        confirmCall = p.getBoolean("confirm_call", false)
+        defaultSource = p.getString("default_source", "").orEmpty()
     }
 
     private fun edit(block: SharedPreferences.Editor.() -> Unit) {
@@ -86,5 +101,31 @@ object AppSettings {
     fun changeShowFrequent(value: Boolean) {
         showFrequent = value
         edit { putBoolean("show_frequent", value) }
+    }
+
+    fun changeSourceHidden(key: String, hidden: Boolean) {
+        val next = if (hidden) hiddenSources + key else hiddenSources - key
+        hiddenSources = next
+        edit { putStringSet("hidden_sources", HashSet(next)) }
+    }
+
+    fun changeExportPhotos(value: Boolean) {
+        exportPhotos = value
+        edit { putBoolean("export_photos", value) }
+    }
+
+    fun changeShowNumbers(value: Boolean) {
+        showNumbers = value
+        edit { putBoolean("show_numbers", value) }
+    }
+
+    fun changeConfirmCall(value: Boolean) {
+        confirmCall = value
+        edit { putBoolean("confirm_call", value) }
+    }
+
+    fun changeDefaultSource(key: String) {
+        defaultSource = key
+        edit { putString("default_source", key) }
     }
 }
