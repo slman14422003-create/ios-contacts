@@ -25,7 +25,7 @@ description: Progress log for the ios-contacts Android project (com.iosphone.app
 
 - Audit round (data layer, smoothness, navigation between the three apps):
   - Shared core (identical in all three apps, keep it so): ContactCache sets PRAGMA synchronous=NORMAL (WAL), full comparison runs at most every 120 s (30 s on resume, 20 s after a provider change) instead of every 3-30 s, guard tick 12 s; SuiteBridge.ACTION_WARM + warmPeers() starts the other suite apps' processes (throttled to once per 90 s, from ContactCache's resume hook) so hopping between Phone, Messages and Contacts hits a warm process; SplashGate holds the splash at most 600 ms when the app was opened by a peer (hero/push extras).
-  - Contacts: same RouteLayer interactive back gesture as Phone; contacts safety scan 10 s -> 45 s; SettingsRow no longer squeezes its title when the value is long (title keeps up to 210 dp, the value is one line with an ellipsis).
+  - Contacts: same RouteLayer interactive back gesture as Phone (off when returnOnEmpty); contacts safety scan 10 s -> 45 s; SettingsRow no longer squeezes its title when the value is long (title keeps up to 210 dp, the value is one line with an ellipsis).
 
 ## Notes
 - Not compiled in the sandbox: build in CI and fix any compile errors first.

@@ -60,7 +60,7 @@ sealed interface Route {
 
 class Nav {
     val stack = mutableStateListOf<Route>()
-    var returnOnEmpty = false
+    var returnOnEmpty by mutableStateOf(false)
     var onEmpty: (() -> Unit)? = null
 
     fun push(route: Route) {
@@ -93,7 +93,9 @@ fun RouteLayer(nav: Nav, modifier: Modifier = Modifier) {
     var skipNextAnimation by remember { mutableStateOf(false) }
     var widthPx by remember { mutableStateOf(1) }
     val backScope = rememberCoroutineScope()
-    val interactive = page.route != null && page.depth == 1
+    // When closing this page returns to the app that opened it (Phone -> Contacts), the screen under it is not where the
+    // user is going, so it must never be revealed: that case keeps the plain pop, which hands over to the caller.
+    val interactive = page.route != null && page.depth == 1 && !nav.returnOnEmpty
     BackHandler(enabled = page.route != null && !interactive) { nav.pop() }
     PredictiveBackHandler(enabled = interactive) { events ->
         try {
