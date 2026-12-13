@@ -153,7 +153,8 @@ fun ContactsContent(
             val menuDim by animateFloatAsState(if (menuOpen) Motion.MenuDim else 0f, tween(Motion.MenuMs, easing = Motion.MenuEase), label = "menuDim")
             Box(
                 Modifier.fillMaxSize().graphicsLayer {
-                    renderEffect = if (menuBlur > 0.5f) BlurEffect(menuBlur, menuBlur, TileMode.Clamp) else null
+                    val r = Math.round(menuBlur / 7f) * 7f
+                    renderEffect = if (r > 0.5f) BlurEffect(r, r, TileMode.Clamp) else null
                 },
             ) {
                 Box(

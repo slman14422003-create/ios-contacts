@@ -252,7 +252,7 @@ private fun ContactList(query: String, onPick: ((Contact) -> Unit)?, selection: 
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    val r = blurAnim.value
+                    val r = Math.round(blurAnim.value / 7f) * 7f
                     renderEffect = if (r > 0.5f) BlurEffect(r, r, TileMode.Clamp) else null
                 },
             contentPadding = PaddingValues(bottom = 150.dp),

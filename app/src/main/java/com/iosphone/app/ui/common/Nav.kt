@@ -69,6 +69,17 @@ class Nav {
 
     fun pop() {
         if (stack.isEmpty()) return
+        // The last page was opened by another app of the suite: closing it hands the screen back to that app. The page
+        // stays exactly as it is (removing it would slide it away and reveal this app's own base screen for a moment,
+        // before the caller shows up) and the window's pop animation does the whole transition.
+        if (stack.size == 1 && returnOnEmpty) {
+            val handBack = onEmpty
+            if (handBack != null) {
+                returnOnEmpty = false
+                handBack()
+                return
+            }
+        }
         stack.removeAt(stack.lastIndex)
         if (stack.isEmpty() && returnOnEmpty) {
             returnOnEmpty = false
