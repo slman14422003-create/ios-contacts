@@ -310,7 +310,8 @@ fun rememberAppData(): AppData {
     LaunchedEffect(owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
-                kotlinx.coroutines.delay(10_000L)
+                // ContactCache already watches the provider and reports changes; this scan is only a safety net.
+                kotlinx.coroutines.delay(45_000L)
                 runCatching { data.guardCheck(context) }
             }
         }

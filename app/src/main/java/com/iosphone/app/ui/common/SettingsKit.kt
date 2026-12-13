@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -140,10 +141,21 @@ fun SettingsRow(
         ) {
             SettingsIconTile(icon, iconColor)
             Spacer(Modifier.width(14.dp))
-            BasicText(title, style = IosType.body.copy(color = colors.label), modifier = Modifier.weight(1f))
             if (value != null) {
-                BasicText(value, style = IosType.body.copy(color = colors.secondaryLabel))
+                // The title keeps its own width; a long value (an e-mail address) shrinks and ends with "..." instead of
+                // squeezing the title into one letter per line.
+                BasicText(title, style = IosType.body.copy(color = colors.label), modifier = Modifier.widthIn(max = 210.dp))
+                Spacer(Modifier.width(12.dp))
+                BasicText(
+                    value,
+                    style = IosType.body.copy(color = colors.secondaryLabel, textAlign = androidx.compose.ui.text.style.TextAlign.End),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
                 Spacer(Modifier.width(6.dp))
+            } else {
+                BasicText(title, style = IosType.body.copy(color = colors.label), modifier = Modifier.weight(1f))
             }
             if (chevron) {
                 Image(

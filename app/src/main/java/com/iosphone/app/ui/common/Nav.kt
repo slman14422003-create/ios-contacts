@@ -1,6 +1,19 @@
 package com.iosphone.app.ui.common
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -74,17 +87,41 @@ fun RouteLayer(nav: Nav, modifier: Modifier = Modifier) {
     val sign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
     val ms = Motion.PushMs
     val ease = Motion.PushEase
-    BackHandler(enabled = page.route != null) { nav.pop() }
+    // Back gesture on the first page above the base screen: the page follows the finger (like the iOS edge swipe),
+    // can be cancelled, and on release finishes the slide itself. Deeper pages keep the normal animated pop.
+    val drag = remember { Animatable(0f) }
+    var skipNextAnimation by remember { mutableStateOf(false) }
+    var widthPx by remember { mutableStateOf(1) }
+    val backScope = rememberCoroutineScope()
+    val interactive = page.route != null && page.depth == 1
+    BackHandler(enabled = page.route != null && !interactive) { nav.pop() }
+    PredictiveBackHandler(enabled = interactive) { events ->
+        try {
+            events.collect { e -> drag.snapTo(e.progress.coerceIn(0f, 1f)) }
+            drag.animateTo(1f, tween(((1f - drag.value) * ms).toInt().coerceAtLeast(140), easing = ease))
+            skipNextAnimation = true
+            nav.pop()
+            drag.snapTo(0f)
+        } catch (c: CancellationException) {
+            backScope.launch { drag.animateTo(0f, tween((drag.value * ms).toInt().coerceAtLeast(140), easing = ease)) }
+        }
+    }
     AnimatedContent(
         targetState = page,
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .onSizeChanged { widthPx = it.width.coerceAtLeast(1) }
+            .graphicsLayer { translationX = drag.value * widthPx * sign },
         transitionSpec = {
+            val skip = skipNextAnimation && targetState.route == null
+            if (skip) skipNextAnimation = false
             val forward = targetState.depth >= initialState.depth
             val slideIn = slideInHorizontally(tween(ms, easing = ease)) { it * sign }
             val slideOut = slideOutHorizontally(tween(ms, easing = ease)) { it * sign }
             val parallaxIn = slideInHorizontally(tween(ms, easing = ease)) { -it * sign / 3 } + fadeIn(tween(ms))
             val parallaxOut = slideOutHorizontally(tween(ms, easing = ease)) { -it * sign / 3 } + fadeOut(tween(ms))
             when {
+                skip -> EnterTransition.None togetherWith ExitTransition.None
                 initialState.route == null -> (slideIn togetherWith fadeOut(tween(ms))).also { it.targetContentZIndex = 1f }
                 targetState.route == null -> (fadeIn(tween(ms)) togetherWith slideOut).also { it.targetContentZIndex = -1f }
                 forward -> (slideIn togetherWith parallaxOut).also { it.targetContentZIndex = 1f }
