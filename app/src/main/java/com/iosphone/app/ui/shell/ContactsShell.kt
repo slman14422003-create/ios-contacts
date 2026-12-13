@@ -159,10 +159,10 @@ fun ContactsContent(
             ) {
                 Box(
                     Modifier.fillMaxSize().graphicsLayer {
-                        translationX = -pushed * size.width * Motion.Parallax * sign
+                        translationX = -minOf(pushed, 1f - nav.backProgress) * size.width * Motion.Parallax * sign
                     },
                 ) { ContactsScreen(query, onPick, selection) }
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = pushed * Motion.PushDim }.background(Color.Black))
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = minOf(pushed, 1f - nav.backProgress) * Motion.PushDim }.background(Color.Black))
                 RouteLayer(nav)
             }
             EdgeScrims(if (nav.stack.isNotEmpty() && !colors.dark) colors.grouped else colors.background)

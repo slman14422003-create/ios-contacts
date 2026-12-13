@@ -6,6 +6,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,6 +65,8 @@ sealed interface Route {
 class Nav {
     val stack = mutableStateListOf<Route>()
     var returnOnEmpty by mutableStateOf(false)
+    /** How far the back gesture has dragged the top page away (0..1); the base screen's parallax and dim follow it. */
+    var backProgress by mutableFloatStateOf(0f)
     var onEmpty: (() -> Unit)? = null
 
     fun push(route: Route) {
@@ -107,6 +113,9 @@ fun RouteLayer(nav: Nav, modifier: Modifier = Modifier) {
     // When closing this page returns to the app that opened it (Phone -> Contacts), the screen under it is not where the
     // user is going, so it must never be revealed: that case keeps the plain pop, which hands over to the caller.
     val interactive = page.route != null && page.depth == 1 && !nav.returnOnEmpty
+    LaunchedEffect(drag) { snapshotFlow { drag.value }.collect { nav.backProgress = it } }
+    // A new page opened while the last gesture was still settling starts from a clean state.
+    LaunchedEffect(page.depth) { if (page.depth > 0 && drag.value != 0f) drag.snapTo(0f) }
     BackHandler(enabled = page.route != null && !interactive) { nav.pop() }
     PredictiveBackHandler(enabled = interactive) { events ->
         try {
@@ -114,7 +123,11 @@ fun RouteLayer(nav: Nav, modifier: Modifier = Modifier) {
             drag.animateTo(1f, tween(((1f - drag.value) * ms).toInt().coerceAtLeast(140), easing = ease))
             skipNextAnimation = true
             nav.pop()
-            drag.snapTo(0f)
+            // The base screen keeps following the gesture (progress stays at 1) until its own slide-back has finished.
+            backScope.launch {
+                delay(ms + 60L)
+                if (nav.stack.isEmpty()) drag.snapTo(0f)
+            }
         } catch (c: CancellationException) {
             backScope.launch { drag.animateTo(0f, tween((drag.value * ms).toInt().coerceAtLeast(140), easing = ease)) }
         }

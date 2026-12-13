@@ -30,5 +30,7 @@ description: Progress log for the ios-contacts Android project (com.iosphone.app
 - Navigation hand-back (Phone/Contacts Nav.pop): when the last page was opened by another suite app (returnOnEmpty) the page is no longer removed before finish(); removing it slid the page away and showed this app's own base screen (the contacts list) for a moment before the caller appeared. Now the window's pop animation alone does the hand-back.
 - Phone SIM: SimManager serves the SIM list from memory (refresh in the background after 5 min, immediately on a subscription change via OnSubscriptionsChangedListener; an empty list is re-read after 3 s); warmed from PhoneApp.onCreate. Before, the list was re-read on the main thread every 15 s, so the first call tap after that stalled the UI. Menu blur radius moves in steps of 7 (PhoneShell, ContactsShell, ContactsScreen) so the full-screen blur is not re-rendered every frame while a menu or the SIM picker opens. InCallScreen seeds the caller name from ContactLookup.peek so the ringing screen shows the name on its first frame.
 
+- Back gesture and the base screen: Nav.backProgress mirrors the drag; the shell's parallax and dim use min(pushed, 1 - backProgress), so the list under the page follows the finger and does not jump or slide in a second time after the page is gone. After a committed gesture the drag value is reset only once the base slide has finished (or at once if a new page is pushed).
+
 ## Notes
 - Not compiled in the sandbox: build in CI and fix any compile errors first.
