@@ -32,5 +32,8 @@ description: Progress log for the ios-contacts Android project (com.iosphone.app
 
 - Back gesture and the base screen: Nav.backProgress mirrors the drag; the shell's parallax and dim use min(pushed, 1 - backProgress), so the list under the page follows the finger and does not jump or slide in a second time after the page is gone. After a committed gesture the drag value is reset only once the base slide has finished (or at once if a new page is pushed).
 
+- Full scan round (all three apps, by pattern): no runBlocking / commit() / GlobalScope; lazy lists are keyed; list transforms are remembered; receivers use goAsync; contact/call queries run off the main thread. Fixed what the scan did find: SuiteBridge.warmPeers runs its signature checks on a background thread (it is called from the main-thread resume hook).
+- Contacts: release builds strip Log.v/d/i/w (proguard-rules.pro).
+
 ## Notes
 - Not compiled in the sandbox: build in CI and fix any compile errors first.
