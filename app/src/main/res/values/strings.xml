@@ -52,6 +52,9 @@
     <string name="show_frequent">Show Frequently Contacted</string>
     <string name="show_frequent_footer">Show the people you contacted most in the last 30 days.</string>
     <string name="appearance">Appearance</string>
+    <string name="liquid_glass">Liquid Glass</string>
+    <string name="glass_clear">Clear</string>
+    <string name="glass_tinted">Tinted</string>
     <string name="appearance_auto">Auto</string>
     <string name="appearance_light">Light</string>
     <string name="appearance_dark">Dark</string>

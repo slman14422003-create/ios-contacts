@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -36,6 +37,10 @@ fun ConfirmSheet(
     confirmColor: androidx.compose.ui.graphics.Color? = null,
 ) {
     val colors = Ios.colors
+    DisposableEffect(Unit) {
+        ScreenBlur.count++
+        onDispose { ScreenBlur.count-- }
+    }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),

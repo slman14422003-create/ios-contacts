@@ -12,7 +12,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -96,10 +95,6 @@ fun SimPickerHost() {
     val scrim by animateFloatAsState(if (open) 0.42f else 0f, tween(220), label = "simScrim")
     val sheetTint = if (colors.dark) Color(0xF01E1E22) else Color(0xF2F6F6F8)
     val sheetShape = RoundedCornerShape(36.dp)
-    val edge = Brush.verticalGradient(
-        if (colors.dark) listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.06f))
-        else listOf(Color.White, Color.Black.copy(alpha = 0.06f)),
-    )
 
     BackHandler(enabled = open) { SimPicker.dismiss() }
     CompositionLocalProvider(LocalBlurTarget provides null) {
@@ -125,7 +120,7 @@ fun SimPickerHost() {
                     .pointerInput(Unit) { detectTapGestures { } },
             ) {
                 GlassBox(sheetShape, Modifier.fillMaxWidth(), blurRadius = 32f, overlay = sheetTint) {
-                    Column(Modifier.fillMaxWidth().border(0.8.dp, edge, sheetShape)) {
+                    Column(Modifier.fillMaxWidth()) {
                         Column(
                             Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 14.dp, start = 20.dp, end = 20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,

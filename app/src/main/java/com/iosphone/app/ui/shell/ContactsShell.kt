@@ -186,14 +186,9 @@ fun ContactsChrome(vm: ContactsViewModel) {
                     androidx.compose.foundation.layout.Row(
                         Modifier
                             .fillMaxWidth()
-                            .background(
-                                androidx.compose.ui.graphics.Brush.verticalGradient(
-                                    listOf(Color.Transparent, Ios.colors.background.copy(alpha = 0.92f)),
-                                ),
-                            )
                             .navigationBarsPadding()
                             .imePadding()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
                     ) {
@@ -201,12 +196,12 @@ fun ContactsChrome(vm: ContactsViewModel) {
                             value = vm.query,
                             onChange = { vm.query = it },
                             modifier = Modifier.weight(1f),
-                            height = 56.dp,
+                            height = 62.dp,
                         )
                         com.iosphone.app.ui.common.GlassIconButton(
                             Icons.Filled.Add,
                             onClick = { vm.nav.push(Route.Editor(null, null)) },
-                            size = 56.dp,
+                            size = 62.dp,
                             iconSize = 26.dp,
                             tint = Ios.colors.tint,
                         )

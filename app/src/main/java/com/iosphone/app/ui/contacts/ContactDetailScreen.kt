@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -57,9 +58,9 @@ import com.iosphone.app.ui.common.GlassTextButton
 import com.iosphone.app.ui.common.Hairline
 import com.iosphone.app.ui.common.LocalNav
 import com.iosphone.app.ui.common.Route
-import com.iosphone.app.ui.common.glass
+import com.iosphone.app.ui.common.GlassBox
 import com.iosphone.app.ui.common.iosRow
-import com.iosphone.app.ui.common.pressable
+import com.iosphone.app.ui.common.rememberGlassPress
 import com.iosphone.app.ui.common.rememberCaller
 import com.iosphone.app.ui.theme.Ios
 import com.iosphone.app.ui.theme.IosType
@@ -529,14 +530,25 @@ private fun shareContact(context: android.content.Context, contact: Contact) {
 @Composable
 private fun ActionCircle(icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
     val colors = Ios.colors
-    Box(
-        Modifier
+    val (source, scale, lit) = rememberGlassPress()
+    GlassBox(
+        shape = CircleShape,
+        modifier = Modifier
             .size(60.dp)
             .alpha(if (enabled) 1f else 0.4f)
-            .pressable(enabled = enabled, onClick = onClick)
-            .glass(CircleShape),
+            .graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+            }
+            .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .graphicsLayer { alpha = lit.value * (if (colors.dark) 0.16f else 0.45f) }
+                .background(androidx.compose.ui.graphics.Color.White),
+        )
         Image(icon, null, Modifier.size(24.dp), colorFilter = ColorFilter.tint(colors.label))
     }
 }

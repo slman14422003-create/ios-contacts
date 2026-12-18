@@ -5,8 +5,12 @@ import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallMerge
@@ -32,6 +36,7 @@ import com.iosphone.app.data.AppSettings
 import com.iosphone.app.data.LocalAppData
 import com.iosphone.app.domain.Duplicates
 import com.iosphone.app.ui.common.IosSegmented
+import com.iosphone.app.ui.common.IosSlider
 import com.iosphone.app.ui.common.LocalNav
 import com.iosphone.app.ui.common.Route
 import com.iosphone.app.ui.common.SettingsGroup
@@ -40,6 +45,8 @@ import com.iosphone.app.ui.common.SettingsRow
 import com.iosphone.app.ui.common.SettingsScaffold
 import com.iosphone.app.ui.common.SettingsTint
 import com.iosphone.app.ui.common.SettingsToggleRow
+import com.iosphone.app.ui.theme.Ios
+import com.iosphone.app.ui.theme.IosType
 
 @Composable
 fun SettingsScreen() {
@@ -169,6 +176,22 @@ fun SettingsScreen() {
                     selected = AppSettings.appearance,
                     onSelect = { AppSettings.changeAppearance(it) },
                 )
+            }
+        }
+
+        SettingsGroup(header = stringResource(R.string.liquid_glass)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                IosSlider(AppSettings.glassClarity, { AppSettings.changeGlassClarity(it) }, Modifier.fillMaxWidth())
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    BasicText(
+                        stringResource(R.string.glass_clear),
+                        style = IosType.footnote.copy(color = Ios.colors.secondaryLabel),
+                    )
+                    BasicText(
+                        stringResource(R.string.glass_tinted),
+                        style = IosType.footnote.copy(color = Ios.colors.secondaryLabel),
+                    )
+                }
             }
         }
     }

@@ -7,6 +7,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,8 +35,10 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,10 +48,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.iosphone.app.ui.theme.Ios
 import com.iosphone.app.ui.theme.IosType
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 object SettingsTint {
     val Blue = Color(0xFF007AFF)
@@ -276,5 +284,42 @@ fun IosSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) 
                 )
             }
         }
+    }
+}
+
+@Composable
+fun IosSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifier = Modifier) {
+    val colors = Ios.colors
+    val density = LocalDensity.current
+    val latest = rememberUpdatedState(onChange)
+    var width by remember { mutableIntStateOf(1) }
+    val thumb = 28.dp
+    val thumbPx = with(density) { thumb.toPx() }
+    Box(
+        modifier
+            .height(32.dp)
+            .onSizeChanged { width = max(1, it.width) }
+            .pointerInput(Unit) {
+                detectTapGestures { o -> latest.value((o.x / width).coerceIn(0f, 1f)) }
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onHorizontalDrag = { change, _ ->
+                        change.consume()
+                        latest.value((change.position.x / width).coerceIn(0f, 1f))
+                    },
+                )
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(colors.fill))
+        Box(Modifier.fillMaxWidth(value.coerceIn(0f, 1f)).height(4.dp).clip(CircleShape).background(colors.tint))
+        Box(
+            Modifier
+                .offset { IntOffset(((width - thumbPx) * value.coerceIn(0f, 1f)).roundToInt(), 0) }
+                .size(thumb)
+                .shadow(4.dp, CircleShape)
+                .background(Color.White, CircleShape),
+        )
     }
 }

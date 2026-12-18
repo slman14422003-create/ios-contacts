@@ -52,6 +52,9 @@
     <string name="show_frequent">عرض الأكثر تواصلاً</string>
     <string name="show_frequent_footer">عرض الأشخاص الذين تواصلت معهم أكثر خلال آخر 30 يومًا.</string>
     <string name="appearance">المظهر</string>
+    <string name="liquid_glass">الزجاج السائل</string>
+    <string name="glass_clear">شفاف</string>
+    <string name="glass_tinted">ملوّن</string>
     <string name="appearance_auto">تلقائي</string>
     <string name="appearance_light">فاتح</string>
     <string name="appearance_dark">داكن</string>

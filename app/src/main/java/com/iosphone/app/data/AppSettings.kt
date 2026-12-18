@@ -3,6 +3,7 @@ package com.iosphone.app.data
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -38,6 +39,10 @@ object AppSettings {
     var defaultSource by mutableStateOf("")
         private set
 
+    /** iOS 27 Liquid Glass slider: 0 = clear, 1 = fully tinted. */
+    var glassClarity by mutableFloatStateOf(0.45f)
+        private set
+
     fun init(context: Context) {
         if (prefs != null) return
         val p = context.applicationContext.getSharedPreferences("ios_contacts_settings", Context.MODE_PRIVATE)
@@ -55,6 +60,7 @@ object AppSettings {
         showNumbers = p.getBoolean("show_numbers", false)
         confirmCall = p.getBoolean("confirm_call", false)
         defaultSource = p.getString("default_source", "").orEmpty()
+        glassClarity = p.getFloat("glass_clarity", 0.45f).coerceIn(0f, 1f)
     }
 
     private fun edit(block: SharedPreferences.Editor.() -> Unit) {
@@ -127,5 +133,10 @@ object AppSettings {
     fun changeDefaultSource(key: String) {
         defaultSource = key
         edit { putString("default_source", key) }
+    }
+
+    fun changeGlassClarity(value: Float) {
+        glassClarity = value.coerceIn(0f, 1f)
+        edit { putFloat("glass_clarity", glassClarity) }
     }
 }
