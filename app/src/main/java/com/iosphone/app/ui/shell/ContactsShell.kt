@@ -1,5 +1,7 @@
 package com.iosphone.app.ui.shell
 
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.animation.core.spring
 import android.Manifest
 import android.content.pm.PackageManager
 import android.widget.Toast
@@ -20,6 +22,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.lifecycle.ViewModel
 import com.iosphone.app.ui.common.ScreenBlur
+import com.iosuite.core.Tier
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.BlurEffect
@@ -86,7 +89,8 @@ fun ContactsContent(
         nav.returnOnEmpty = returnToCaller
         nav.onEmpty = onClose
     }
-    val pushed by animateFloatAsState(if (nav.stack.isEmpty()) 0f else 1f, tween(Motion.PushMs, easing = Motion.PushEase), label = "pushed")
+    val pushed by animateFloatAsState(if (nav.stack.isEmpty()) 0f else 1f, Motion.pushF(), label = "pushed")
+    val lowTier = Tier.low(context)
     val sign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     val query = vm.query
     val selection = vm.selection
@@ -153,7 +157,7 @@ fun ContactsContent(
             val menuDim by animateFloatAsState(if (menuOpen) Motion.MenuDim else 0f, tween(Motion.MenuMs, easing = Motion.MenuEase), label = "menuDim")
             Box(
                 Modifier.fillMaxSize().graphicsLayer {
-                    val r = Math.round(menuBlur / 7f) * 7f
+                    val r = if (lowTier) 0f else Math.round(menuBlur / 10f) * 10f
                     renderEffect = if (r > 0.5f) BlurEffect(r, r, TileMode.Clamp) else null
                 },
             ) {
@@ -178,8 +182,8 @@ fun ContactsChrome(vm: ContactsViewModel) {
     CompositionLocalProvider(LocalAppData provides AppData.shared, LocalNav provides vm.nav) {
         AnimatedVisibility(
             visible = vm.nav.stack.isEmpty(),
-            enter = fadeIn(tween(220)) + slideInVertically(tween(300, easing = Motion.MenuEase)) { it / 2 },
-            exit = fadeOut(tween(140)) + slideOutVertically(tween(240, easing = Motion.MenuEase)) { it / 2 },
+            enter = fadeIn(tween(180)) + slideInVertically(spring(dampingRatio = 1f, stiffness = Motion.PushStiffness, visibilityThreshold = IntOffset(1, 1))) { it / 2 },
+            exit = fadeOut(tween(120)) + slideOutVertically(spring(dampingRatio = 1f, stiffness = Motion.PushStiffness, visibilityThreshold = IntOffset(1, 1))) { it / 2 },
         ) {
             Crossfade(targetState = vm.selection.active, label = "bottomBar") { selecting ->
                 if (selecting) {

@@ -1,5 +1,6 @@
 package com.iosphone.app.ui.common
 
+import com.iosuite.core.BackVelocity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
@@ -102,8 +103,6 @@ private data class Page(val route: Route?, val depth: Int)
 fun RouteLayer(nav: Nav, modifier: Modifier = Modifier) {
     val page = Page(nav.stack.lastOrNull(), nav.stack.size)
     val sign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
-    val ms = Motion.PushMs
-    val ease = Motion.PushEase
     // Back gesture on the first page above the base screen: the page follows the finger (like the iOS edge swipe),
     // can be cancelled, and on release finishes the slide itself. Deeper pages keep the normal animated pop.
     val drag = remember { Animatable(0f) }
@@ -118,18 +117,23 @@ fun RouteLayer(nav: Nav, modifier: Modifier = Modifier) {
     LaunchedEffect(page.depth) { if (page.depth > 0 && drag.value != 0f) drag.snapTo(0f) }
     BackHandler(enabled = page.route != null && !interactive) { nav.pop() }
     PredictiveBackHandler(enabled = interactive) { events ->
+        val bv = BackVelocity(drag.value)
         try {
-            events.collect { e -> drag.snapTo(e.progress.coerceIn(0f, 1f)) }
-            drag.animateTo(1f, tween(((1f - drag.value) * ms).toInt().coerceAtLeast(140), easing = ease))
+            events.collect { e ->
+                val p = e.progress.coerceIn(0f, 1f)
+                bv.update(p)
+                drag.snapTo(p)
+            }
+            drag.animateTo(1f, Motion.pushF(), initialVelocity = bv.value.coerceIn(0f, 8f))
             skipNextAnimation = true
             nav.pop()
-            // The base screen keeps following the gesture (progress stays at 1) until its own slide-back has finished.
             backScope.launch {
-                delay(ms + 60L)
+                delay(Motion.SettleMs.toLong())
                 if (nav.stack.isEmpty()) drag.snapTo(0f)
             }
         } catch (c: CancellationException) {
-            backScope.launch { drag.animateTo(0f, tween((drag.value * ms).toInt().coerceAtLeast(140), easing = ease)) }
+            val v = bv.value.coerceIn(-8f, 0f)
+            backScope.launch { drag.animateTo(0f, Motion.pushF(), initialVelocity = v) }
         }
     }
     AnimatedContent(
@@ -142,14 +146,14 @@ fun RouteLayer(nav: Nav, modifier: Modifier = Modifier) {
             val skip = skipNextAnimation && targetState.route == null
             if (skip) skipNextAnimation = false
             val forward = targetState.depth >= initialState.depth
-            val slideIn = slideInHorizontally(tween(ms, easing = ease)) { it * sign }
-            val slideOut = slideOutHorizontally(tween(ms, easing = ease)) { it * sign }
-            val parallaxIn = slideInHorizontally(tween(ms, easing = ease)) { -it * sign / 3 } + fadeIn(tween(ms))
-            val parallaxOut = slideOutHorizontally(tween(ms, easing = ease)) { -it * sign / 3 } + fadeOut(tween(ms))
+            val slideIn = slideInHorizontally(Motion.pushOffset()) { it * sign }
+            val slideOut = slideOutHorizontally(Motion.pushOffset()) { it * sign }
+            val parallaxIn = slideInHorizontally(Motion.pushOffset()) { -it * sign / 3 }
+            val parallaxOut = slideOutHorizontally(Motion.pushOffset()) { -it * sign / 3 }
             when {
                 skip -> EnterTransition.None togetherWith ExitTransition.None
-                initialState.route == null -> (slideIn togetherWith fadeOut(tween(ms))).also { it.targetContentZIndex = 1f }
-                targetState.route == null -> (fadeIn(tween(ms)) togetherWith slideOut).also { it.targetContentZIndex = -1f }
+                initialState.route == null -> (slideIn togetherWith fadeOut(tween(Motion.PushMs))).also { it.targetContentZIndex = 1f }
+                targetState.route == null -> (fadeIn(tween(Motion.PushMs)) togetherWith slideOut).also { it.targetContentZIndex = -1f }
                 forward -> (slideIn togetherWith parallaxOut).also { it.targetContentZIndex = 1f }
                 else -> (parallaxIn togetherWith slideOut).also { it.targetContentZIndex = -1f }
             }
