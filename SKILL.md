@@ -50,3 +50,6 @@ description: Progress log for the ios-contacts Android project (com.iosphone.app
 - Phone/Contacts RouteLayer: one Animatable (nav.progress) drives the first page slide, the base parallax and the dim for button back, edge back and push; AnimatedContent only animates depth 1 <-> 2+ page swaps. No skip flag, no timed reset.
 - Swipe actions on call rows (Phone) and conversation rows (Messages) removed on purpose (too sensitive); the same actions stay in the long-press menus and edit mode.
 - Contacts editor uses the detail screen palette (gradient backdrop, translucent cards, glass buttons, DetailAvatar).
+
+## Shared glass setting
+- core/SuiteGlass holds the Liquid Glass clarity value; changing it in one app saves it and sends it to the other two through SuiteBridge (ACTION_GLASS), debounced while the slider moves.
