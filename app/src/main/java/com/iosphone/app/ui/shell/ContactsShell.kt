@@ -89,7 +89,6 @@ fun ContactsContent(
         nav.returnOnEmpty = returnToCaller
         nav.onEmpty = onClose
     }
-    val pushed by animateFloatAsState(if (nav.stack.isEmpty()) 0f else 1f, Motion.pushF(), label = "pushed")
     val lowTier = Tier.low(context)
     val sign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     val query = vm.query
@@ -163,10 +162,10 @@ fun ContactsContent(
             ) {
                 Box(
                     Modifier.fillMaxSize().graphicsLayer {
-                        translationX = -minOf(pushed, 1f - nav.backProgress) * size.width * Motion.Parallax * sign
+                        translationX = -nav.progress.value * size.width * Motion.Parallax * sign
                     },
                 ) { ContactsScreen(query, onPick, selection) }
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = minOf(pushed, 1f - nav.backProgress) * Motion.PushDim }.background(Color.Black))
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = nav.progress.value * Motion.PushDim }.background(Color.Black))
                 RouteLayer(nav)
             }
             if (nav.stack.lastOrNull() !is Route.ContactDetail) {

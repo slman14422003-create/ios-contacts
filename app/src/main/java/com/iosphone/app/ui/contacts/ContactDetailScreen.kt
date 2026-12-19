@@ -615,7 +615,7 @@ private fun ContactDetailContent(contact: Contact) {
     }
 }
 
-private class DetailPalette(
+internal class DetailPalette(
     val ink: Color,
     val sub: Color,
     val card: Color,
@@ -627,7 +627,7 @@ private class DetailPalette(
 
 /** Dark values are measured from the reference screenshots; the light set is an adaptation (no light reference yet). */
 @Composable
-private fun detailPalette(): DetailPalette {
+internal fun detailPalette(): DetailPalette {
     val dark = Ios.colors.dark
     return remember(dark) {
         if (dark) {
@@ -703,7 +703,7 @@ private fun DetailDivider(pal: DetailPalette) {
 }
 
 @Composable
-private fun DetailActionRow(text: String, pal: DetailPalette, destructive: Boolean = false, onClick: () -> Unit) {
+internal fun DetailActionRow(text: String, pal: DetailPalette, destructive: Boolean = false, onClick: () -> Unit) {
     Box(
         Modifier.fillMaxWidth().height(52.dp).iosRow(onClick).padding(horizontal = 16.dp),
         contentAlignment = Alignment.CenterStart,
@@ -729,7 +729,7 @@ private fun MessengerRow(label: String, number: String, pal: DetailPalette, onCl
 }
 
 @Composable
-private fun DetailAvatar(name: String, photo: String?, size: Dp, pal: DetailPalette, modifier: Modifier = Modifier) {
+internal fun DetailAvatar(name: String, photo: String?, size: Dp, pal: DetailPalette, modifier: Modifier = Modifier) {
     if (photo != null) {
         Box(modifier.size(size)) {
             Avatar(name, photo, size)

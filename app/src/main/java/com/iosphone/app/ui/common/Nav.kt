@@ -1,5 +1,6 @@
 package com.iosphone.app.ui.common
 
+import androidx.compose.runtime.derivedStateOf
 import com.iosuite.core.BackVelocity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
@@ -66,8 +67,7 @@ sealed interface Route {
 class Nav {
     val stack = mutableStateListOf<Route>()
     var returnOnEmpty by mutableStateOf(false)
-    /** How far the back gesture has dragged the top page away (0..1); the base screen's parallax and dim follow it. */
-    var backProgress by mutableFloatStateOf(0f)
+    val progress = Animatable(0f)
     var onEmpty: (() -> Unit)? = null
 
     fun push(route: Route) {
@@ -103,59 +103,47 @@ private data class Page(val route: Route?, val depth: Int)
 fun RouteLayer(nav: Nav, modifier: Modifier = Modifier) {
     val page = Page(nav.stack.lastOrNull(), nav.stack.size)
     val sign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
-    // Back gesture on the first page above the base screen: the page follows the finger (like the iOS edge swipe),
-    // can be cancelled, and on release finishes the slide itself. Deeper pages keep the normal animated pop.
-    val drag = remember { Animatable(0f) }
-    var skipNextAnimation by remember { mutableStateOf(false) }
+    val holder = remember { arrayOfNulls<Page>(1) }
+    if (page.route != null) holder[0] = page
+    val shown = holder[0]
+    val progress = nav.progress
     var widthPx by remember { mutableStateOf(1) }
     val backScope = rememberCoroutineScope()
-    // When closing this page returns to the app that opened it (Phone -> Contacts), the screen under it is not where the
-    // user is going, so it must never be revealed: that case keeps the plain pop, which hands over to the caller.
-    val interactive = page.route != null && page.depth == 1 && !nav.returnOnEmpty
-    LaunchedEffect(drag) { snapshotFlow { drag.value }.collect { nav.backProgress = it } }
-    // A new page opened while the last gesture was still settling starts from a clean state.
-    LaunchedEffect(page.depth) { if (page.depth > 0 && drag.value != 0f) drag.snapTo(0f) }
-    BackHandler(enabled = page.route != null && !interactive) { nav.pop() }
+    val open = page.route != null
+    val interactive = open && page.depth == 1 && !nav.returnOnEmpty
+    LaunchedEffect(open) { progress.animateTo(if (open) 1f else 0f, Motion.pushF()) }
+    val visible by remember { derivedStateOf { progress.value > 0.001f } }
+    BackHandler(enabled = open && !interactive) { nav.pop() }
     PredictiveBackHandler(enabled = interactive) { events ->
-        val bv = BackVelocity(drag.value)
+        val bv = BackVelocity(1f - progress.value)
         try {
             events.collect { e ->
                 val p = e.progress.coerceIn(0f, 1f)
                 bv.update(p)
-                drag.snapTo(p)
+                progress.snapTo(1f - p)
             }
-            drag.animateTo(1f, Motion.pushF(), initialVelocity = bv.value.coerceIn(0f, 8f))
-            skipNextAnimation = true
+            backScope.launch { progress.animateTo(0f, Motion.pushF(), initialVelocity = -bv.value.coerceIn(0f, 8f)) }
             nav.pop()
-            backScope.launch {
-                delay(Motion.SettleMs.toLong())
-                if (nav.stack.isEmpty()) drag.snapTo(0f)
-            }
         } catch (c: CancellationException) {
-            val v = bv.value.coerceIn(-8f, 0f)
-            backScope.launch { drag.animateTo(0f, Motion.pushF(), initialVelocity = v) }
+            val v = -bv.value.coerceIn(-8f, 0f)
+            backScope.launch { progress.animateTo(1f, Motion.pushF(), initialVelocity = v) }
         }
     }
+    if (shown == null || (!open && !visible)) return
     AnimatedContent(
-        targetState = page,
+        targetState = shown,
         modifier = modifier
             .fillMaxSize()
             .onSizeChanged { widthPx = it.width.coerceAtLeast(1) }
-            .graphicsLayer { translationX = drag.value * widthPx * sign },
+            .graphicsLayer { translationX = (1f - progress.value) * widthPx * sign },
         transitionSpec = {
-            val skip = skipNextAnimation && targetState.route == null
-            if (skip) skipNextAnimation = false
             val forward = targetState.depth >= initialState.depth
-            val slideIn = slideInHorizontally(Motion.pushOffset()) { it * sign }
-            val slideOut = slideOutHorizontally(Motion.pushOffset()) { it * sign }
-            val parallaxIn = slideInHorizontally(Motion.pushOffset()) { -it * sign / 3 }
-            val parallaxOut = slideOutHorizontally(Motion.pushOffset()) { -it * sign / 3 }
-            when {
-                skip -> EnterTransition.None togetherWith ExitTransition.None
-                initialState.route == null -> (slideIn togetherWith fadeOut(tween(Motion.PushMs))).also { it.targetContentZIndex = 1f }
-                targetState.route == null -> (fadeIn(tween(Motion.PushMs)) togetherWith slideOut).also { it.targetContentZIndex = -1f }
-                forward -> (slideIn togetherWith parallaxOut).also { it.targetContentZIndex = 1f }
-                else -> (parallaxIn togetherWith slideOut).also { it.targetContentZIndex = -1f }
+            if (forward) {
+                (slideInHorizontally(Motion.pushOffset()) { it * sign } togetherWith
+                    slideOutHorizontally(Motion.pushOffset()) { -it * sign / 3 }).also { it.targetContentZIndex = 1f }
+            } else {
+                (slideInHorizontally(Motion.pushOffset()) { -it * sign / 3 } togetherWith
+                    slideOutHorizontally(Motion.pushOffset()) { it * sign }).also { it.targetContentZIndex = -1f }
             }
         },
         label = "route",

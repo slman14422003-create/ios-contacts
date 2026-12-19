@@ -108,7 +108,7 @@ import com.iosphone.app.ui.common.Avatar
 import com.iosphone.app.ui.common.ConfirmSheet
 import com.iosphone.app.ui.common.GlassMenu
 import com.iosphone.app.ui.common.GlassTextButton
-import com.iosphone.app.ui.common.Hairline
+import com.iosphone.app.ui.common.liquidEdge
 import com.iosphone.app.ui.common.LocalNav
 import com.iosphone.app.ui.common.MenuItem
 import com.iosphone.app.ui.common.pressable
@@ -161,7 +161,7 @@ private class FieldEntry(val id: Int, initialType: Int, initialCustom: String, i
     val alive: Boolean get() = state.targetState
 }
 
-private val CardShape = RoundedCornerShape(24.dp)
+private val CardShape = RoundedCornerShape(22.dp)
 
 private fun askCustomLabel(context: android.content.Context, title: String, current: String, onDone: (String) -> Unit) {
     val input = EditText(context).apply {
@@ -236,7 +236,7 @@ fun ContactEditorScreen(
     }
     if (missing) LaunchedEffect(Unit) { nav.pop() }
     if (id != null && loaded == null) {
-        Box(Modifier.fillMaxSize().background(if (colors.dark) colors.background else colors.grouped))
+        Box(Modifier.fillMaxSize().background(detailPalette().backdrop))
         return
     }
     EditorForm(loaded, presetNumber, presetName, presetEmail, presetCompany, presetNote, presetTitle, presetAddress)
@@ -333,7 +333,7 @@ private fun EditorForm(
 
     val canSave = listOf(given, family, middle, nickname, company).any { it.isNotBlank() } ||
         phones.any { it.alive && it.value.isNotBlank() } || emails.any { it.alive && it.value.isNotBlank() }
-    val screenBg = if (colors.dark) colors.background else colors.grouped
+    val pal = detailPalette()
     val failMsg = stringResource(R.string.save_failed)
     val title = if (existing == null) R.string.new_contact else R.string.edit_contact
     val scrolled by remember { derivedStateOf { scroll.value > 4 } }
@@ -392,43 +392,49 @@ private fun EditorForm(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(screenBg).statusBarsPadding().imePadding()) {
+    Column(Modifier.fillMaxSize().background(pal.backdrop).statusBarsPadding().imePadding()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GlassTextButton(stringResource(R.string.cancel), onClick = { nav.pop() })
+            GlassTextButton(stringResource(R.string.cancel), onClick = { nav.pop() }, accent = pal.ink, height = 40.dp, overlay = pal.glass)
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                BasicText(stringResource(title), style = IosType.headline.copy(color = colors.label, textAlign = TextAlign.Center))
+                BasicText(stringResource(title), style = IosType.headline.copy(color = pal.ink, textAlign = TextAlign.Center))
             }
             Box(Modifier.alpha(if (canSave && !saving) 1f else 0.4f)) {
-                GlassTextButton(stringResource(R.string.done), onClick = { save() }, accent = colors.tint, bold = true)
+                GlassTextButton(stringResource(R.string.done), onClick = { save() }, accent = pal.ink, bold = true, height = 40.dp, overlay = pal.glass)
             }
         }
-        Box(Modifier.fillMaxWidth().alpha(headerLine)) { Hairline(0.dp) }
+        Box(Modifier.fillMaxWidth().alpha(headerLine)) { EditorLine(0.dp) }
         Column(Modifier.weight(1f).verticalScroll(scroll)) {
             Column(
-                Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 22.dp),
+                Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val bmp = photoPreview
                 if (bmp != null) {
-                    Box(Modifier.size(104.dp).clip(CircleShape)) {
-                        Image(bmp, null, Modifier.size(104.dp), contentScale = ContentScale.Crop)
+                    Box(Modifier.size(128.dp)) {
+                        Box(Modifier.matchParentSize().clip(CircleShape)) {
+                            Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        }
+                        Box(Modifier.matchParentSize().liquidEdge(CircleShape, 0.6f))
                     }
                 } else {
-                    Avatar(
+                    DetailAvatar(
                         listOf(given, family).filter { it.isNotBlank() }.joinToString(" "),
                         if (hasPhoto) existing?.photoUri ?: existing?.thumbUri else null,
-                        104.dp,
+                        128.dp,
+                        pal,
                     )
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GlassTextButton(
                         stringResource(if (hasPhoto) R.string.change_photo else R.string.add_photo),
                         onClick = { photoPicker.launch("image/*") },
-                        accent = colors.tint,
+                        accent = pal.ink,
+                        height = 36.dp,
+                        overlay = pal.glass,
                     )
                     if (hasPhoto) {
                         GlassTextButton(
@@ -437,6 +443,9 @@ private fun EditorForm(
                                 photoBytes = null
                                 photoChange = ContactsWriter.PhotoChange.Remove
                             },
+                            accent = pal.ink,
+                            height = 36.dp,
+                            overlay = pal.glass,
                         )
                     }
                 }
@@ -444,7 +453,7 @@ private fun EditorForm(
             EditorCard {
                 if (moreName) {
                     EditorField(stringResource(R.string.name_prefix), prefix, { prefix = it }, capitalize = true)
-                    Hairline()
+                    EditorLine()
                 }
                 EditorField(
                     stringResource(R.string.first_name),
@@ -453,24 +462,24 @@ private fun EditorForm(
                     autoFocus = existing == null,
                     capitalize = true,
                 )
-                Hairline()
+                EditorLine()
                 if (moreName) {
                     EditorField(stringResource(R.string.middle_name), middle, { middle = it }, capitalize = true)
-                    Hairline()
+                    EditorLine()
                 }
                 EditorField(stringResource(R.string.last_name), family, { family = it }, capitalize = true)
-                Hairline()
+                EditorLine()
                 if (moreName) {
                     EditorField(stringResource(R.string.name_suffix), suffix, { suffix = it }, capitalize = true)
-                    Hairline()
+                    EditorLine()
                     EditorField(stringResource(R.string.nickname), nickname, { nickname = it }, capitalize = true)
-                    Hairline()
+                    EditorLine()
                 }
                 EditorField(stringResource(R.string.company), company, { company = it }, capitalize = true)
-                Hairline()
+                EditorLine()
                 EditorField(stringResource(R.string.job_title), jobTitle, { jobTitle = it }, capitalize = true)
                 if (!moreName) {
-                    Hairline()
+                    EditorLine()
                     AddRow(stringResource(R.string.add_name_fields)) {
                         tick()
                         moreName = true
@@ -521,12 +530,12 @@ private fun EditorForm(
                                 .padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            BasicText(g.title, style = IosType.body.copy(color = colors.label), modifier = Modifier.weight(1f))
+                            BasicText(g.title, style = IosType.body.copy(color = pal.ink), modifier = Modifier.weight(1f))
                             if (g.id in groupSel) {
-                                Image(Icons.Filled.Check, null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(colors.tint))
+                                Image(Icons.Filled.Check, null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(pal.ink))
                             }
                         }
-                        if (index < editableGroups.lastIndex) Hairline()
+                        if (index < editableGroups.lastIndex) EditorLine()
                     }
                 }
             }
@@ -538,8 +547,8 @@ private fun EditorForm(
                             Modifier.fillMaxWidth().height(54.dp).clickable { sourceMenu = true }.padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            BasicText(stringResource(R.string.save_to), style = IosType.body.copy(color = colors.label), modifier = Modifier.weight(1f))
-                            BasicText(source?.let { sourceTitle(it) }.orEmpty(), style = IosType.body.copy(color = colors.secondaryLabel), maxLines = 1)
+                            BasicText(stringResource(R.string.save_to), style = IosType.body.copy(color = pal.ink), modifier = Modifier.weight(1f))
+                            BasicText(source?.let { sourceTitle(it) }.orEmpty(), style = IosType.body.copy(color = pal.ink.copy(alpha = 0.6f)), maxLines = 1)
                         }
                         GlassMenu(
                             expanded = sourceMenu,
@@ -555,7 +564,7 @@ private fun EditorForm(
             if (existing != null) {
                 Spacer(Modifier.height(18.dp))
                 EditorCard {
-                    ActionRow(stringResource(R.string.delete_contact), destructive = true) { confirmDelete = true }
+                    DetailActionRow(stringResource(R.string.delete_contact), pal, destructive = true) { confirmDelete = true }
                 }
             }
             Spacer(Modifier.height(72.dp))
@@ -609,7 +618,7 @@ private fun EntryCard(
                         TypeChip(kind, entry)
                         if (kind == Kind.Event) {
                             val context = LocalContext.current
-                            val colors = Ios.colors
+                            val pal = detailPalette()
                             Box(
                                 Modifier.weight(1f).heightIn(min = 54.dp)
                                     .clickable { pickDate(context, entry.value) { entry.value = it } }
@@ -618,7 +627,7 @@ private fun EntryCard(
                             ) {
                                 BasicText(
                                     if (entry.value.isEmpty()) fieldLabel else eventDateText(entry.value),
-                                    style = IosType.body.copy(color = if (entry.value.isEmpty()) colors.secondaryLabel else colors.label),
+                                    style = IosType.body.copy(color = if (entry.value.isEmpty()) pal.ink.copy(alpha = 0.5f) else pal.ink),
                                 )
                             }
                         } else {
@@ -713,14 +722,14 @@ private fun TypeChip(kind: Kind, entry: FieldEntry) {
 
 @Composable
 private fun EditorCard(content: @Composable ColumnScope.() -> Unit) {
-    val colors = Ios.colors
+    val pal = detailPalette()
     Column(
         Modifier
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
             .clip(CardShape)
-            .background(colors.card)
-            .animateContentSize(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)),
+            .background(pal.card)
+            .animateContentSize(spring(dampingRatio = 1f, stiffness = 700f)),
         content = content,
     )
 }
@@ -741,25 +750,25 @@ private fun ColumnScope.EntryRow(entry: FieldEntry, onGone: () -> Unit, content:
     ) {
         Column {
             content()
-            Hairline(52.dp)
+            EditorLine(52.dp)
         }
     }
 }
 
 @Composable
 private fun LabelChip(text: String, onClick: () -> Unit) {
-    val colors = Ios.colors
+    val pal = detailPalette()
     Row(
         Modifier
             .height(30.dp)
             .pressable(pressedScale = 0.94f, onClick = onClick)
             .clip(RoundedCornerShape(15.dp))
-            .background(colors.fill)
+            .background(pal.ink.copy(alpha = 0.16f))
             .padding(start = 11.dp, end = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText(text, style = IosType.callout.copy(color = colors.tint), maxLines = 1)
-        Image(Icons.Filled.KeyboardArrowDown, null, Modifier.size(18.dp), colorFilter = ColorFilter.tint(colors.tint))
+        BasicText(text, style = IosType.callout.copy(color = pal.ink), maxLines = 1)
+        Image(Icons.Filled.KeyboardArrowDown, null, Modifier.size(18.dp), colorFilter = ColorFilter.tint(pal.ink))
     }
 }
 
@@ -775,7 +784,7 @@ private fun EditorField(
     autoFocus: Boolean = false,
     capitalize: Boolean = false,
 ) {
-    val colors = Ios.colors
+    val pal = detailPalette()
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
@@ -797,13 +806,13 @@ private fun EditorField(
             if (value.isNotEmpty() && singleLine) {
                 BasicText(
                     label,
-                    style = IosType.caption.copy(color = if (focused) colors.tint else colors.secondaryLabel),
+                    style = IosType.caption.copy(color = if (focused) pal.ink else pal.ink.copy(alpha = 0.6f)),
                     maxLines = 1,
                 )
             }
             Box {
                 if (value.isEmpty()) {
-                    BasicText(label, style = IosType.body.copy(color = colors.secondaryLabel))
+                    BasicText(label, style = IosType.body.copy(color = pal.ink.copy(alpha = 0.5f)))
                 }
                 BasicTextField(
                     value = value,
@@ -815,8 +824,8 @@ private fun EditorField(
                         imeAction = if (singleLine) ImeAction.Next else ImeAction.Default,
                     ),
                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-                    textStyle = IosType.body.copy(color = colors.label),
-                    cursorBrush = SolidColor(colors.tint),
+                    textStyle = IosType.body.copy(color = pal.ink),
+                    cursorBrush = SolidColor(pal.ink),
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focus)
@@ -830,7 +839,7 @@ private fun EditorField(
                 Icons.Filled.Cancel,
                 null,
                 Modifier.size(20.dp).clickable { onChange("") },
-                colorFilter = ColorFilter.tint(colors.secondaryLabel),
+                colorFilter = ColorFilter.tint(pal.ink.copy(alpha = 0.6f)),
             )
         }
     }
@@ -850,6 +859,7 @@ private fun RemoveDot(onClick: () -> Unit) {
 @Composable
 private fun AddRow(text: String, onClick: () -> Unit) {
     val colors = Ios.colors
+    val pal = detailPalette()
     Row(
         Modifier.fillMaxWidth().height(54.dp).clickable(onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -861,6 +871,12 @@ private fun AddRow(text: String, onClick: () -> Unit) {
             Image(Icons.Filled.Add, null, Modifier.size(16.dp), colorFilter = ColorFilter.tint(Color.White))
         }
         Spacer(Modifier.width(12.dp))
-        BasicText(text, style = IosType.body.copy(color = colors.label))
+        BasicText(text, style = IosType.body.copy(color = pal.ink))
     }
+}
+
+
+@Composable
+private fun EditorLine(start: Dp = 16.dp) {
+    Box(Modifier.padding(start = start).fillMaxWidth().height(0.5.dp).background(detailPalette().line))
 }
