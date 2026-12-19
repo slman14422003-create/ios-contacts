@@ -12,12 +12,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 
 /** Soft fades under the status bar and the gesture area so scrolling content never collides with the system UI. */
 @Composable
-fun BoxScope.EdgeScrims(base: Color) {
+fun BoxScope.EdgeScrims(base: Color, alpha: () -> Float = { 1f }) {
     val density = LocalDensity.current
     val top = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
     val bottom = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
@@ -26,6 +27,7 @@ fun BoxScope.EdgeScrims(base: Color) {
             .align(Alignment.TopCenter)
             .fillMaxWidth()
             .height(top + 12.dp)
+            .graphicsLayer { this.alpha = alpha() }
             .background(
                 Brush.verticalGradient(
                     0f to base.copy(alpha = 0.97f),
@@ -39,6 +41,7 @@ fun BoxScope.EdgeScrims(base: Color) {
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
             .height(bottom + 44.dp)
+            .graphicsLayer { this.alpha = alpha() }
             .background(Brush.verticalGradient(listOf(Color.Transparent, base.copy(alpha = 0.92f)))),
     )
 }

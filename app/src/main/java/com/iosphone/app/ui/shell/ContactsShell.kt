@@ -168,9 +168,14 @@ fun ContactsContent(
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = nav.progress.value * Motion.PushDim }.background(Color.Black))
                 RouteLayer(nav)
             }
-            if (nav.stack.lastOrNull() !is Route.ContactDetail) {
-                EdgeScrims(if (nav.stack.isNotEmpty() && !colors.dark) colors.grouped else colors.background)
-            }
+            val top = nav.stack.lastOrNull()
+            val ownsBars = top is Route.ContactDetail || top is Route.Editor
+            val lastOwned = remember { booleanArrayOf(false) }
+            if (top != null) lastOwned[0] = ownsBars
+            EdgeScrims(
+                base = if (nav.stack.isNotEmpty() && !colors.dark) colors.grouped else colors.background,
+                alpha = { if (ownsBars) 0f else if (top == null && lastOwned[0]) 1f - nav.progress.value else 1f },
+            )
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = menuDim / Motion.MenuDim }.background(Color.Black.copy(alpha = Motion.MenuDim)))
         }
     }

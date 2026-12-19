@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -567,7 +568,7 @@ private fun EditorForm(
                     DetailActionRow(stringResource(R.string.delete_contact), pal, destructive = true) { confirmDelete = true }
                 }
             }
-            Spacer(Modifier.height(72.dp))
+            Spacer(Modifier.navigationBarsPadding().height(72.dp))
         }
     }
     if (confirmDelete && existing != null) {
