@@ -277,11 +277,13 @@ fun GlassIconButton(
     iconSize: Dp = 22.dp,
     tint: Color? = null,
     enabled: Boolean = true,
+    overlay: Color? = null,
 ) {
     val colors = Ios.colors
     val (source, scale, lit) = rememberGlassPress()
     GlassBox(
         shape = CircleShape,
+        overlay = overlay,
         modifier = modifier
             .size(size)
             .alpha(if (enabled) 1f else 0.4f)
@@ -324,13 +326,22 @@ fun GlassCircleButton(
 }
 
 @Composable
-fun GlassTextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, accent: Color? = null, bold: Boolean = false) {
+fun GlassTextButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    accent: Color? = null,
+    bold: Boolean = false,
+    height: Dp = 44.dp,
+    overlay: Color? = null,
+) {
     val colors = Ios.colors
     val (source, scale, lit) = rememberGlassPress()
     GlassBox(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(height / 2),
+        overlay = overlay,
         modifier = modifier
-            .height(44.dp)
+            .height(height)
             .widthIn(min = 44.dp)
             .graphicsLayer {
                 scaleX = scale.value

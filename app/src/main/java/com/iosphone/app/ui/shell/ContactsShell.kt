@@ -165,7 +165,9 @@ fun ContactsContent(
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = minOf(pushed, 1f - nav.backProgress) * Motion.PushDim }.background(Color.Black))
                 RouteLayer(nav)
             }
-            EdgeScrims(if (nav.stack.isNotEmpty() && !colors.dark) colors.grouped else colors.background)
+            if (nav.stack.lastOrNull() !is Route.ContactDetail) {
+                EdgeScrims(if (nav.stack.isNotEmpty() && !colors.dark) colors.grouped else colors.background)
+            }
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = menuDim / Motion.MenuDim }.background(Color.Black.copy(alpha = Motion.MenuDim)))
         }
     }

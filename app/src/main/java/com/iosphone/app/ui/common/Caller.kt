@@ -35,7 +35,7 @@ private fun roamingNumber(context: Context, number: String, handle: PhoneAccount
     }.getOrDefault(number)
 }
 
-fun placeCall(context: Context, number: String, handle: PhoneAccountHandle? = null) {
+fun placeCall(context: Context, number: String, handle: PhoneAccountHandle? = null, video: Boolean = false) {
     val tm = context.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
     val uri = if (number == VOICEMAIL) {
         Uri.fromParts("voicemail", "", null)
@@ -44,21 +44,24 @@ fun placeCall(context: Context, number: String, handle: PhoneAccountHandle? = nu
     }
     val extras = Bundle()
     if (handle != null) extras.putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, handle)
+    if (video && number != VOICEMAIL) {
+        extras.putInt(TelecomManager.EXTRA_START_CALL_WITH_VIDEO_STATE, android.telecom.VideoProfile.STATE_BIDIRECTIONAL)
+    }
     runCatching { tm.placeCall(uri, extras) }
 }
 
-fun dispatchCall(context: Context, number: String, preferred: PhoneAccountHandle?) {
+fun dispatchCall(context: Context, number: String, preferred: PhoneAccountHandle?, video: Boolean = false) {
     val sims = SimManager.list(context)
     if (sims.size < 2) {
-        placeCall(context, number, preferred)
+        placeCall(context, number, preferred, video)
         return
     }
     val chosen = preferred ?: SimManager.find(sims, AppSettings.defaultSim)?.handle
-    if (chosen != null) placeCall(context, number, chosen) else SimPicker.show(sims, number)
+    if (chosen != null) placeCall(context, number, chosen, video) else SimPicker.show(sims, number, video)
 }
 
 @Composable
-fun rememberCaller(simOverride: () -> PhoneAccountHandle? = { null }): (String) -> Unit {
+fun rememberCaller(video: Boolean = false, simOverride: () -> PhoneAccountHandle? = { null }): (String) -> Unit {
     val context = LocalContext.current
     val override by rememberUpdatedState(simOverride)
     var pending by remember { mutableStateOf<String?>(null) }
@@ -66,12 +69,12 @@ fun rememberCaller(simOverride: () -> PhoneAccountHandle? = { null }): (String) 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val number = pending
         pending = null
-        if (granted && number != null) dispatchCall(context, number, override())
+        if (granted && number != null) dispatchCall(context, number, override(), video)
     }
     val start = remember(context, launcher) {
         { number: String ->
             if (context.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
-                dispatchCall(context, number, override())
+                dispatchCall(context, number, override(), video)
             } else {
                 pending = number
                 launcher.launch(Manifest.permission.CALL_PHONE)

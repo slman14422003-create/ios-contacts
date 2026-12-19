@@ -62,9 +62,13 @@ object SimPicker {
     var number by mutableStateOf<String?>(null)
         private set
 
-    fun show(list: List<SimInfo>, target: String) {
+    var video by mutableStateOf(false)
+        private set
+
+    fun show(list: List<SimInfo>, target: String, video: Boolean = false) {
         sims = list
         number = target
+        this.video = video
     }
 
     fun dismiss() {
@@ -85,9 +89,11 @@ fun SimPickerHost() {
     visible.targetState = open
     var lastSims by remember { mutableStateOf<List<SimInfo>>(emptyList()) }
     var lastNumber by remember { mutableStateOf("") }
+    var lastVideo by remember { mutableStateOf(false) }
     SimPicker.number?.let {
         lastNumber = it
         lastSims = SimPicker.sims
+        lastVideo = SimPicker.video
     }
     if (!visible.currentState && !visible.targetState) return
 
@@ -141,7 +147,7 @@ fun SimPickerHost() {
                         lastSims.forEachIndexed { i, sim ->
                             Box(Modifier.padding(start = 78.dp).fillMaxWidth().height(0.5.dp).background(colors.separator))
                             SimRow(sim) {
-                                placeCall(context, lastNumber, sim.handle)
+                                placeCall(context, lastNumber, sim.handle, lastVideo)
                                 SimPicker.dismiss()
                             }
                         }
