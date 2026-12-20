@@ -1,5 +1,6 @@
 package com.iosphone.contacts.baselineprofile
 
+import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -36,8 +37,7 @@ class BaselineProfileGenerator {
         // Runtime permissions, so the app lands on its real screens and not on the permission gate.
         listOf("android.permission.READ_CONTACTS", "android.permission.WRITE_CONTACTS", "android.permission.READ_CALL_LOG", "android.permission.READ_PHONE_STATE", "android.permission.POST_NOTIFICATIONS", "android.permission.CALL_PHONE").forEach { device.executeShellCommand("pm grant $target $it") }
 
-        pressHome()
-        startActivityAndWait { it.putExtra("bench_items", 600) }
+        launchApp()
 
         val list = device.wait(Until.findObject(By.scrollable(true)), 8_000)
         if (list != null) {
@@ -51,5 +51,30 @@ class BaselineProfileGenerator {
         Thread.sleep(600)
         device.pressBack()
         device.waitForIdle()
+    }
+
+    /**
+     * A fresh managed emulator can still be on the lock screen, and then the activity is started but never draws a
+     * frame ("Unable to confirm activity launch completion"). Wake + dismiss the keyguard first, retry once, and if it
+     * still fails put the crash / ActivityManager lines of logcat into the exception so the CI log shows the real cause.
+     */
+    private fun MacrobenchmarkScope.launchApp() {
+        for (attempt in 1..2) {
+            device.wakeUp()
+            device.executeShellCommand("wm dismiss-keyguard")
+            device.executeShellCommand("input keyevent 82")
+            pressHome()
+            try {
+                startActivityAndWait { it.putExtra("bench_items", 600) }
+                return
+            } catch (e: IllegalStateException) {
+                if (attempt == 2) {
+                    val log = device.executeShellCommand("logcat -d -t 400 -v brief AndroidRuntime:E ActivityManager:I WindowManager:W *:F")
+                    throw IllegalStateException("${e.message}\n--- logcat ---\n$log", e)
+                }
+                killProcess()
+                Thread.sleep(2_000)
+            }
+        }
     }
 }

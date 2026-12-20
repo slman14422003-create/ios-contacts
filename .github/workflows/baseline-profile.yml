@@ -28,6 +28,13 @@ jobs:
           -Pandroid.experimental.testOptions.managedDevices.setupTimeoutMinutes=30
           --stacktrace
       - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: baseline-profile-report
+          path: |
+            baselineprofile/build/reports/androidTests/**
+            baselineprofile/build/outputs/androidTest-results/**
+      - uses: actions/upload-artifact@v4
         with:
           name: baseline-profile
           path: |
