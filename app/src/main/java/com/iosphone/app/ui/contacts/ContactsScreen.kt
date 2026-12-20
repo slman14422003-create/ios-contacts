@@ -137,6 +137,22 @@ private fun sectionRank(section: String): Int {
     }
 }
 
+/**
+ * Kept as a separate function with two separate returns on purpose. With `if (..) sortedMap else linkedMap` the compiler
+ * merges the two branch types into java.util.SequencedMap (Java 21, Android 15+ only), and the app then dies with
+ * NoClassDefFoundError on Android 12-14 (minSdk is 31). Do not merge them back into one expression.
+ */
+private fun buildSections(ordered: List<Contact>, byLast: Boolean, query: String): Map<String, List<Contact>> {
+    if (query.isBlank()) {
+        val sorted = java.util.TreeMap<String, List<Contact>>(sectionComparator)
+        for ((letter, people) in ordered.groupBy { sectionOf(sortName(it, byLast)) }) sorted[letter] = people
+        return sorted
+    }
+    val single = HashMap<String, List<Contact>>(2)
+    single[""] = ordered
+    return single
+}
+
 private val sectionComparator = Comparator<String> { a, b -> sectionRank(a).compareTo(sectionRank(b)) }
 
 private fun sectionOf(name: String): String {
@@ -188,12 +204,7 @@ private fun ContactList(query: String, onPick: ((Contact) -> Unit)?, selection: 
             filtered.map { collator.getCollationKey(sortName(it, true)) to it }.sortedWith(compareBy { it.first }).map { it.second }
         }
     }
-    // Explicit Map type: without it Kotlin infers the common supertype of the two branches as java.util.SequencedMap
-    // (Java 21, only in Android 15+), and the app dies with NoClassDefFoundError on Android 12-14 (minSdk is 31).
-    val sections = remember<Map<String, List<Contact>>>(ordered, byLast) {
-        if (query.isBlank()) ordered.groupBy { sectionOf(sortName(it, byLast)) }.toSortedMap(sectionComparator)
-        else linkedMapOf("" to ordered)
-    }
+    val sections = remember(ordered, byLast, query) { buildSections(ordered, byLast, query) }
     val showFavorites = AppSettings.showFavorites
     val favorites = remember(all, showFavorites, query) {
         if (query.isBlank() && showFavorites) all.filter { it.starred } else emptyList()
