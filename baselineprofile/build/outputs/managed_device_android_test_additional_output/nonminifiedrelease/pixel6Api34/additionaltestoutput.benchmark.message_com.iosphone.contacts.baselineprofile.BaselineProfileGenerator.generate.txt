@@ -1,0 +1,6 @@
+BaselineProfileGenerator_generate
+Total run time Ns: 121227726737.
+Baseline profile [results](file://BaselineProfileGenerator_generate-startup-prof-2026-12-20-08-07-02.txt)
+
+To copy the profile use:
+adb -e pull "/sdcard/Android/media/com.iosphone.contacts.baselineprofile/additional_test_output/BaselineProfileGenerator_generate-startup-prof.txt" .
