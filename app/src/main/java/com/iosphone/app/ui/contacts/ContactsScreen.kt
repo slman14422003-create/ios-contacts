@@ -188,7 +188,9 @@ private fun ContactList(query: String, onPick: ((Contact) -> Unit)?, selection: 
             filtered.map { collator.getCollationKey(sortName(it, true)) to it }.sortedWith(compareBy { it.first }).map { it.second }
         }
     }
-    val sections = remember(ordered, byLast) {
+    // Explicit Map type: without it Kotlin infers the common supertype of the two branches as java.util.SequencedMap
+    // (Java 21, only in Android 15+), and the app dies with NoClassDefFoundError on Android 12-14 (minSdk is 31).
+    val sections = remember<Map<String, List<Contact>>>(ordered, byLast) {
         if (query.isBlank()) ordered.groupBy { sectionOf(sortName(it, byLast)) }.toSortedMap(sectionComparator)
         else linkedMapOf("" to ordered)
     }
