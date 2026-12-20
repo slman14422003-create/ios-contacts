@@ -54,27 +54,41 @@ class BaselineProfileGenerator {
     }
 
     /**
-     * A fresh managed emulator can still be on the lock screen, and then the activity is started but never draws a
-     * frame ("Unable to confirm activity launch completion"). Wake + dismiss the keyguard first, retry once, and if it
-     * still fails put the crash / ActivityManager lines of logcat into the exception so the CI log shows the real cause.
+     * Macrobenchmark confirms a launch by reading `dumpsys gfxinfo` frame stats, which can come back empty on a software-GPU
+     * CI emulator even though the app is up. For a profile run the timing is irrelevant, so: wake the device, try the normal
+     * launch, and if that check throws fall back to a plain `am start` and wait (via UiAutomator) for the app window itself.
+     * If the window never shows up either, fail with the crash / focus / logcat details in the message.
      */
     private fun MacrobenchmarkScope.launchApp() {
-        for (attempt in 1..2) {
-            device.wakeUp()
-            device.executeShellCommand("wm dismiss-keyguard")
-            device.executeShellCommand("input keyevent 82")
-            pressHome()
-            try {
-                startActivityAndWait { it.putExtra("bench_items", 600) }
-                return
-            } catch (e: IllegalStateException) {
-                if (attempt == 2) {
-                    val log = device.executeShellCommand("logcat -d -t 400 -v brief AndroidRuntime:E ActivityManager:I WindowManager:W *:F")
-                    throw IllegalStateException("${e.message}\n--- logcat ---\n$log", e)
-                }
-                killProcess()
-                Thread.sleep(2_000)
-            }
+        device.wakeUp()
+        device.executeShellCommand("wm dismiss-keyguard")
+        device.executeShellCommand("input keyevent 82")
+        pressHome()
+        try {
+            startActivityAndWait { it.putExtra("bench_items", 600) }
+            return
+        } catch (e: IllegalStateException) {
+            // fall through to the plain launch
         }
+        killProcess()
+        Thread.sleep(1_000)
+        device.executeShellCommand("am start -W -n $target/com.iosphone.app.ContactsActivity --ei bench_items 600")
+        val shown = device.wait(Until.hasObject(By.pkg(target).depth(0)), 20_000)
+        if (!shown) throw IllegalStateException("App window never appeared.\n" + diagnostics())
+        device.waitForIdle()
+    }
+
+    private fun MacrobenchmarkScope.diagnostics(): String {
+        fun keep(text: String, vararg words: String, last: Int) =
+            text.lineSequence().filter { l -> words.any { l.contains(it) } }.toList().takeLast(last).joinToString("\n")
+        val log = keep(
+            device.executeShellCommand("logcat -d -t 3000 -v brief"),
+            "AndroidRuntime", "FATAL", "ANR in", "Process $target", target, "ActivityTaskManager", "Choreographer",
+            last = 80,
+        )
+        val focus = keep(device.executeShellCommand("dumpsys window"), "mCurrentFocus", "mFocusedApp", "mKeyguardShowing", "isKeyguardShowing", last = 10)
+        val resumed = keep(device.executeShellCommand("dumpsys activity activities"), "topResumedActivity", "ResumedActivity", last = 4)
+        val alive = device.executeShellCommand("pidof $target").trim().ifEmpty { "not running" }
+        return "pid: $alive\n--- focus ---\n$focus\n--- resumed ---\n$resumed\n--- logcat ---\n$log"
     }
 }
