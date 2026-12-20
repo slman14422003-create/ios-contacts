@@ -102,6 +102,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.platform.LocalView
 import com.iosphone.app.ui.common.MenuItem
 import com.iosphone.app.ui.common.QuickMenu
+import com.iosphone.app.ui.common.GlassMenu
+import com.iosphone.app.ui.common.ClampedBelowProvider
+import com.iosphone.app.ui.common.resolveSim
+import com.iosuite.core.ContactPrefs
 import com.iosphone.app.util.QuickCopy
 
 @Composable
@@ -170,10 +174,43 @@ private fun ContactDetailContent(contact: Contact) {
     val sims by produceState<List<SimInfo>>(emptyList()) {
         value = withContext(Dispatchers.IO) { SimManager.list(context) }
     }
-    var simId by remember { mutableStateOf<String?>(null) }
+    var simId by remember(contact.id) { mutableStateOf(ContactPrefs.simOf(context, contact.id)) }
     val pickedSim = sims.firstOrNull { it.id == simId }
-    val shownSim = pickedSim ?: SimManager.find(sims, AppSettings.defaultSim)
     val showSim = sims.size >= 2
+    val shownSim = remember(sims, pickedSim) {
+        if (!showSim) null else {
+            val handle = resolveSim(context, first?.number.orEmpty(), pickedSim?.handle)
+            sims.firstOrNull { it.handle == handle } ?: sims.firstOrNull()
+        }
+    }
+    var starOverride by remember(contact.id, contact.starred) { mutableStateOf<Boolean?>(null) }
+    val starred = starOverride ?: contact.starred
+    var circleMenu by remember { mutableStateOf(0) }
+    var favMenu by remember { mutableStateOf(0) }
+    var favAction by remember { mutableStateOf("") }
+    val gapPx = with(density) { 6.dp.roundToPx() }
+    val actionMessage = stringResource(R.string.fav_action_message)
+    val actionCall = stringResource(R.string.call_action)
+    val actionVideo = stringResource(R.string.fav_action_video)
+    val actionMail = stringResource(R.string.email)
+    val commitFavorite: (String, String) -> Unit = { action, value ->
+        starOverride = true
+        scope.launch {
+            ContactPrefs.setFavorite(context, contact.id, action, value)
+            val ok = ContactsWriter.setStarred(context, contact.id, true)
+            if (ok) data.invalidateContacts(contact.id) else {
+                starOverride = null
+                ContactPrefs.removeFavorite(context, contact.id)
+            }
+        }
+    }
+    val dropFavorite: () -> Unit = {
+        starOverride = false
+        scope.launch {
+            val ok = ContactsWriter.setStarred(context, contact.id, false)
+            if (ok) data.invalidateContacts(contact.id) else starOverride = null
+        }
+    }
     val call = rememberCaller { pickedSim?.handle }
     val videoCall = rememberCaller(video = true) { pickedSim?.handle }
     val telegramInstalled = remember { com.iosphone.app.util.Telegram.installed(context) }
@@ -279,7 +316,10 @@ private fun ContactDetailContent(contact: Contact) {
                         .graphicsLayer { translationY = maxOf(0f, scroll.value - (simTop - pinSim)) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    SimChip(sims, shownSim) { simId = it.id }
+                    SimChip(sims, shownSim) {
+                        simId = it.id
+                        ContactPrefs.setSim(context, contact.id, it.id)
+                    }
                 }
             }
             Spacer(Modifier.height(if (showSim) 17.dp else 20.dp))
@@ -292,16 +332,31 @@ private fun ContactDetailContent(contact: Contact) {
                     .graphicsLayer { translationY = maxOf(0f, scroll.value - (circlesTop - pinCircles)) },
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                ActionCircle(IosIcons.Message, first != null, pal) {
-                    com.iosphone.app.telecom.Messaging.open(context, first!!.number, hero = flight())
-                }
-                ActionCircle(IosIcons.Phone, first != null, pal) { call(first!!.number) }
-                ActionCircle(Icons.Filled.Videocam, first != null, pal) { videoCall(first!!.number) }
-                ActionCircle(Icons.Filled.Mail, contact.emails.isNotEmpty(), pal) {
-                    runCatching {
-                        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + contact.emails.first().address)))
+                val phoneItems: ((String) -> Unit) -> List<MenuItem> = { act ->
+                    contact.phones.map { ph ->
+                        MenuItem(ph.label + "  " + PhoneFormat.format(ph.number)) { act(ph.number) }
                     }
                 }
+                val openMessage: (String) -> Unit = { n -> com.iosphone.app.telecom.Messaging.open(context, n, hero = flight()) }
+                val openMail: (String) -> Unit = { a ->
+                    runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$a"))) }
+                }
+                CircleWithMenu(
+                    IosIcons.Message, first != null, pal, circleMenu == 1, { circleMenu = it },
+                    1, phoneItems(openMessage), gapPx,
+                ) { openMessage(first!!.number) }
+                CircleWithMenu(
+                    IosIcons.Phone, first != null, pal, circleMenu == 2, { circleMenu = it },
+                    2, phoneItems { call(it) }, gapPx,
+                ) { call(first!!.number) }
+                CircleWithMenu(
+                    Icons.Filled.Videocam, first != null, pal, circleMenu == 3, { circleMenu = it },
+                    3, phoneItems { videoCall(it) }, gapPx,
+                ) { videoCall(first!!.number) }
+                CircleWithMenu(
+                    Icons.Filled.Mail, contact.emails.isNotEmpty(), pal, circleMenu == 4, { circleMenu = it },
+                    4, contact.emails.map { e -> MenuItem(e.label + "  " + e.address) { openMail(e.address) } }, gapPx,
+                ) { openMail(contact.emails.first().address) }
             }
             Spacer(Modifier.height(37.dp))
             Column(Modifier.fadeUnderHeader(scroll, fadeFrom, fadeTo)) {
@@ -338,19 +393,6 @@ private fun ContactDetailContent(contact: Contact) {
                                     BasicText(
                                         PhoneFormat.format(phone.number),
                                         style = IosType.body.copy(color = pal.ink, fontWeight = FontWeight.SemiBold).ltr(),
-                                    )
-                                }
-                                if (index == 0) {
-                                    Image(
-                                        if (contact.starred) Icons.Filled.Star else Icons.Filled.StarBorder,
-                                        null,
-                                        Modifier.size(24.dp).clip(CircleShape).clickable {
-                                            scope.launch {
-                                                ContactsWriter.setStarred(context, contact.id, !contact.starred)
-                                                data.invalidateContacts(contact.id)
-                                            }
-                                        },
-                                        colorFilter = ColorFilter.tint(if (contact.starred) colors.tint else pal.sub),
                                     )
                                 }
                             }
@@ -549,14 +591,53 @@ private fun ContactDetailContent(contact: Contact) {
                         DetailActionRow(stringResource(R.string.add_to_home), pal) { pinShortcut(context, contact) }
                     }
                     DetailDivider(pal)
-                    DetailActionRow(
-                        stringResource(if (contact.starred) R.string.remove_favorite else R.string.add_favorite),
-                        pal,
-                    ) {
-                        scope.launch {
-                            ContactsWriter.setStarred(context, contact.id, !contact.starred)
-                            data.invalidateContacts(contact.id)
+                    Box {
+                        DetailActionRow(
+                            stringResource(if (starred) R.string.remove_favorite else R.string.add_favorite),
+                            pal,
+                        ) {
+                            if (starred) dropFavorite() else favMenu = 1
                         }
+                        val actionItems = buildList {
+                            if (contact.phones.isNotEmpty()) {
+                                add(MenuItem(actionMessage, icon = Icons.Filled.ChatBubble) {
+                                    if (contact.phones.size > 1) { favAction = ContactPrefs.MESSAGE; favMenu = 2 }
+                                    else commitFavorite(ContactPrefs.MESSAGE, contact.phones.first().number)
+                                })
+                                add(MenuItem(actionCall, icon = Icons.Filled.Call) {
+                                    if (contact.phones.size > 1) { favAction = ContactPrefs.CALL; favMenu = 2 }
+                                    else commitFavorite(ContactPrefs.CALL, contact.phones.first().number)
+                                })
+                                add(MenuItem(actionVideo, icon = Icons.Filled.Videocam) {
+                                    if (contact.phones.size > 1) { favAction = ContactPrefs.VIDEO; favMenu = 2 }
+                                    else commitFavorite(ContactPrefs.VIDEO, contact.phones.first().number)
+                                })
+                            }
+                            if (contact.emails.isNotEmpty()) {
+                                add(MenuItem(actionMail, icon = Icons.Filled.Mail) {
+                                    if (contact.emails.size > 1) { favAction = ContactPrefs.MAIL; favMenu = 2 }
+                                    else commitFavorite(ContactPrefs.MAIL, contact.emails.first().address)
+                                })
+                            }
+                        }
+                        GlassMenu(
+                            expanded = favMenu == 1 && actionItems.isNotEmpty(),
+                            onDismiss = { favMenu = 0 },
+                            items = actionItems,
+                            width = 250.dp,
+                            positionProvider = ClampedBelowProvider(gapPx),
+                        )
+                        GlassMenu(
+                            expanded = favMenu == 2,
+                            onDismiss = { favMenu = 0 },
+                            items = if (favAction == ContactPrefs.MAIL) {
+                                contact.emails.map { e -> MenuItem(e.label + "  " + e.address) { commitFavorite(favAction, e.address) } }
+                            } else {
+                                contact.phones.map { ph -> MenuItem(ph.label + "  " + PhoneFormat.format(ph.number)) { commitFavorite(favAction, ph.number) } }
+                            },
+                            width = 290.dp,
+                            positionProvider = ClampedBelowProvider(gapPx),
+                        )
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -824,6 +905,30 @@ private fun shareContact(context: android.content.Context, contact: Contact) {
             intent.putExtra(Intent.EXTRA_TEXT, contact.name + " " + contact.phones.joinToString { it.number })
         }
         context.startActivity(Intent.createChooser(intent, null))
+    }
+}
+
+@Composable
+private fun CircleWithMenu(
+    icon: ImageVector,
+    enabled: Boolean,
+    pal: DetailPalette,
+    open: Boolean,
+    setOpen: (Int) -> Unit,
+    id: Int,
+    items: List<MenuItem>,
+    gapPx: Int,
+    onSingle: () -> Unit,
+) {
+    Box {
+        ActionCircle(icon, enabled, pal) { if (items.size > 1) setOpen(id) else onSingle() }
+        GlassMenu(
+            expanded = open && items.size > 1,
+            onDismiss = { setOpen(0) },
+            items = items,
+            width = 290.dp,
+            positionProvider = ClampedBelowProvider(gapPx),
+        )
     }
 }
 

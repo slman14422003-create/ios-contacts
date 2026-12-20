@@ -64,3 +64,11 @@ description: Progress log for the ios-contacts Android project (com.iosphone.app
 - iOS 27 reference (checked on the web): no redesign, refined Liquid Glass (readability, translucency slider clear..tinted, sharper icon layers). The slider already exists (SuiteGlass).
 - Baseline profile: new :baselineprofile module per app (BaselineProfileGenerator: cold start, fling both ways, tabs, push/pop), androidx.baselineprofile 1.3.4 (root plugins, app consumer block with dexLayoutOptimization, saveInSrc), BENCH=true only in the plugin's nonMinifiedRelease variant, workflow .github/workflows/baseline-profile.yml (manual, Gradle managed device pixel6Api34). Run it once, commit app/src/**/generated/baselineProfiles. Macrobenchmark: scrollNoProfile vs scrollWithProfile added to :benchmark.
 - Not compiled in the sandbox (no Gradle / network): run the Build workflow first and fix any compile error; then run Baseline profile.
+
+## Favorites, dropdowns, direct call (shared across the three apps)
+- core/ContactPrefs: per-contact favorite action (call/message/video/mail + number) and preferred SIM, stored in SharedPreferences and mirrored to the other two apps through SuiteBridge.ACTION_PREF. core/SuiteBridge gains stamp()/verified() for trusted explicit intents.
+- Contacts AppData.contactById/contactFor read the contacts state, so the detail screen recomposes when a contact changes (favorite star no longer waits for re-entering the contact).
+- Contacts detail: Message/Call/Video/Mail circles open an anchored dropdown when there is more than one number/address; number rows call at once; star icon removed from the number row; Add to Favorites opens an action dropdown (Message, Call, Video, Email, then the number); the SIM chip choice is saved per contact.
+- Call path (Contacts and Phone): no SIM sheet any more. Order: chip SIM, contact SIM, default SIM setting, system default account, first SIM. SimPicker removed from both apps.
+- Phone: favorites (tiles and Classic tab) run the saved action and show its icon; QuickCallActivity places a call for a trusted suite sender.
+- Not compiled in the sandbox: build in CI and fix any compile error first.

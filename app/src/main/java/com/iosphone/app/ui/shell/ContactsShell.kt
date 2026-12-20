@@ -29,7 +29,6 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
-import com.iosphone.app.ui.common.SimPicker
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -59,7 +58,6 @@ import com.iosphone.app.ui.common.LocalNav
 import com.iosphone.app.ui.common.Nav
 import com.iosphone.app.ui.common.RequestPermissionsOnce
 import com.iosphone.app.ui.common.RouteLayer
-import com.iosphone.app.ui.common.SimPickerHost
 import com.iosphone.app.ui.contacts.ContactSelection
 import com.iosphone.app.ui.contacts.ContactsScreen
 import com.iosphone.app.ui.contacts.SelectionBar
@@ -151,7 +149,7 @@ fun ContactsContent(
     CompositionLocalProvider(LocalAppData provides data, LocalNav provides nav) {
         RequestPermissionsOnce()
         Box(Modifier.fillMaxSize().background(colors.background)) {
-            val menuOpen = ScreenBlur.count > 0 || SimPicker.number != null
+            val menuOpen = ScreenBlur.count > 0
             val menuBlur by animateFloatAsState(if (menuOpen) Motion.MenuBlur else 0f, tween(Motion.MenuMs, easing = Motion.MenuEase), label = "menuBlur")
             val menuDim by animateFloatAsState(if (menuOpen) Motion.MenuDim else 0f, tween(Motion.MenuMs, easing = Motion.MenuEase), label = "menuDim")
             Box(

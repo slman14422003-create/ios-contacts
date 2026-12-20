@@ -489,7 +489,10 @@ object ContactsWriter {
                 context.contentResolver.applyBatch(ContactsContract.AUTHORITY, ops)
                 true
             }.getOrDefault(false)
-            if (ok) done += chunk.size
+            if (ok) {
+                done += chunk.size
+                if (!starred) chunk.forEach { com.iosuite.core.ContactPrefs.removeFavorite(context, it) }
+            }
         }
         if (done > 0) changed(context)
         done
@@ -523,7 +526,10 @@ object ContactsWriter {
                 context.contentResolver.applyBatch(ContactsContract.AUTHORITY, ops)
                 true
             }.getOrDefault(false)
-            if (ok) done += chunk.size
+            if (ok) {
+                done += chunk.size
+                chunk.forEach { com.iosuite.core.ContactPrefs.removeFavorite(context, it) }
+            }
         }
         if (done > 0) changed(context)
         done
@@ -576,7 +582,10 @@ object ContactsWriter {
                 null,
                 null,
             ) > 0
-            if (ok) changed(context)
+            if (ok) {
+                if (!starred) com.iosuite.core.ContactPrefs.removeFavorite(context, id)
+                changed(context)
+            }
             ok
         }.getOrDefault(false)
     }

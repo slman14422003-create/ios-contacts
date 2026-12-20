@@ -18,7 +18,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.iosphone.app.data.AppData
 import com.iosphone.app.data.AppSettings
+import com.iosuite.core.ContactPrefs
 import com.iosphone.app.telecom.SimManager
 
 const val VOICEMAIL = "voicemail"
@@ -50,14 +52,23 @@ fun placeCall(context: Context, number: String, handle: PhoneAccountHandle? = nu
     runCatching { tm.placeCall(uri, extras) }
 }
 
-fun dispatchCall(context: Context, number: String, preferred: PhoneAccountHandle?, video: Boolean = false) {
+fun resolveSim(context: Context, number: String, preferred: PhoneAccountHandle?): PhoneAccountHandle? {
+    if (preferred != null) return preferred
     val sims = SimManager.list(context)
-    if (sims.size < 2) {
-        placeCall(context, number, preferred, video)
-        return
+    if (sims.size < 2) return null
+    AppData.shared.contactFor(number)?.let { c ->
+        ContactPrefs.simOf(context, c.id)?.let { id -> SimManager.find(sims, id)?.let { return it.handle } }
     }
-    val chosen = preferred ?: SimManager.find(sims, AppSettings.defaultSim)?.handle
-    if (chosen != null) placeCall(context, number, chosen, video) else SimPicker.show(sims, number, video)
+    SimManager.find(sims, AppSettings.defaultSim)?.let { return it.handle }
+    val system = runCatching {
+        context.getSystemService(Context.TELECOM_SERVICE).let { (it as TelecomManager).getDefaultOutgoingPhoneAccount("tel") }
+    }.getOrNull()
+    if (system != null && sims.any { it.handle == system }) return system
+    return sims.first().handle
+}
+
+fun dispatchCall(context: Context, number: String, preferred: PhoneAccountHandle?, video: Boolean = false) {
+    placeCall(context, number, resolveSim(context, number, preferred), video)
 }
 
 @Composable

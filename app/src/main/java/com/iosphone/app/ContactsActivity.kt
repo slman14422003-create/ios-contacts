@@ -18,7 +18,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.ComposeView
 import com.iosphone.app.ui.common.LocalBlurTarget
 import com.iosphone.app.ui.common.Route
-import com.iosphone.app.ui.common.SimPickerHost
 import com.iosphone.app.ui.shell.ContactsChrome
 import com.iosphone.app.ui.shell.ContactsContent
 import com.iosphone.app.ui.shell.ContactsViewModel
@@ -110,7 +109,6 @@ class ContactsActivity : ComponentActivity() {
             setContent {
                 IosTheme(syncSystemBars = true) {
                     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
-                        SimPickerHost()
                         val hero = com.iosuite.core.HeroHost.landing?.hero
                         val colors = com.iosphone.app.ui.theme.Ios.colors
                         com.iosuite.core.HeroHost.Overlay(

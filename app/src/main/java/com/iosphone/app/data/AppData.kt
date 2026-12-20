@@ -275,9 +275,10 @@ class AppData {
         }
     }
 
-    fun contactFor(number: String): Contact? = if (number.isEmpty()) null else index[PhoneFormat.key(number)]
+    fun contactFor(number: String): Contact? =
+        if (number.isEmpty() || contacts.isEmpty()) null else index[PhoneFormat.key(number)]
 
-    fun contactById(id: Long): Contact? = idIndex[id]
+    fun contactById(id: Long): Contact? = if (contacts.isEmpty()) null else idIndex[id]
 
     private fun granted(context: Context, permission: String): Boolean =
         context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED

@@ -134,4 +134,6 @@
     <string name="select_action">تحديد</string>
     <string name="whatsapp">واتساب</string>
     <string name="telegram">Telegram</string>
+    <string name="fav_action_message">رسالة</string>
+    <string name="fav_action_video">فيديو</string>
 </resources>

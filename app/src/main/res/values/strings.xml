@@ -134,4 +134,6 @@
     <string name="website">Website</string>
     <string name="whatsapp">WhatsApp</string>
     <string name="telegram">Telegram</string>
+    <string name="fav_action_message">Message</string>
+    <string name="fav_action_video">Video</string>
 </resources>
