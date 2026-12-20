@@ -127,7 +127,7 @@ fun DuplicatesScreen() {
 @Composable
 private fun DuplicateCard(group: List<Contact>, enabled: Boolean, onMerge: () -> Unit) {
     val colors = Ios.colors
-    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(colors.card)) {
+    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(com.iosuite.core.IosDesign.CardRadius)).background(colors.card)) {
         group.forEachIndexed { index, c ->
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),

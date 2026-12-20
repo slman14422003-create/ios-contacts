@@ -108,7 +108,7 @@ fun SettingsGroup(
         )
     }
     Column(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(colors.card),
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(com.iosuite.core.IosDesign.CardRadius)).background(colors.card),
         content = content,
     )
     if (footer != null) {

@@ -162,7 +162,7 @@ private class FieldEntry(val id: Int, initialType: Int, initialCustom: String, i
     val alive: Boolean get() = state.targetState
 }
 
-private val CardShape = RoundedCornerShape(22.dp)
+private val CardShape = RoundedCornerShape(com.iosuite.core.IosDesign.CardRadius)
 
 private fun askCustomLabel(context: android.content.Context, title: String, current: String, onDone: (String) -> Unit) {
     val input = EditText(context).apply {

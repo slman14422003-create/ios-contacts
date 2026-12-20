@@ -228,6 +228,14 @@ private fun ContactList(query: String, onPick: ((Contact) -> Unit)?, selection: 
     val visibleIds = remember(filtered) { filtered.map { it.id } }
     val allSelected = visibleIds.isNotEmpty() && selection.ids.containsAll(visibleIds)
     val listState = rememberLazyListState()
+    // Created once for the screen: every row used to register its own ActivityResultLauncher (rememberCaller) and read
+    // three string resources, which cost a binder-free but real amount of work for each row that scrolled in.
+    val rowCaller = com.iosphone.app.ui.common.rememberCaller()
+    val selectText = stringResource(R.string.select_action)
+    val callText = stringResource(R.string.call_action)
+    val messageText = stringResource(R.string.send_message)
+    // remember: a new instance on every recomposition would make every visible row recompose too.
+    val rowLabels = remember(selectText, callText, messageText) { RowLabels(selectText, callText, messageText) }
     val showIndex = query.isBlank() && sections.size > 1
     val rowEndInset = if (showIndex) IndexWidth - 4.dp else 0.dp
     var activeLetter by remember { mutableStateOf<String?>(null) }
@@ -256,6 +264,8 @@ private fun ContactList(query: String, onPick: ((Contact) -> Unit)?, selection: 
                     renderEffect = if (r > 0.5f) BlurEffect(r, r, TileMode.Clamp) else null
                 },
             contentPadding = PaddingValues(bottom = 150.dp),
+            // UIScrollView's deceleration, shared with Phone and Messages.
+            flingBehavior = com.iosuite.core.IosScroll.fling(),
         ) {
             item(key = "top", contentType = "top") {
                 Spacer(Modifier.statusBarsPadding().height(64.dp))
@@ -274,7 +284,9 @@ private fun ContactList(query: String, onPick: ((Contact) -> Unit)?, selection: 
                     SectionHeader(stringResource(section.titleRes))
                 }
                 items(section.people, key = { section.key + "_" + it.id }, contentType = { "contact" }) { c ->
-                    ListRow(c, rowEndInset, selection, onPick, Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = rowPlacement))
+                    // Placement animation only while selecting (rows close up after a delete); idle scrolling pays nothing for it.
+                    val m = if (selection.active) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = rowPlacement) else Modifier
+                    ListRow(c, rowEndInset, selection, onPick, rowCaller, rowLabels, m)
                 }
             }
             for ((letter, people) in sections) {
@@ -282,7 +294,8 @@ private fun ContactList(query: String, onPick: ((Contact) -> Unit)?, selection: 
                     stickyHeader(key = "h_$letter", contentType = "header") { SectionHeader(letter) }
                 }
                 items(people, key = { it.id }, contentType = { "contact" }) { c ->
-                    ListRow(c, rowEndInset, selection, onPick, Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = rowPlacement))
+                    val m = if (selection.active) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = rowPlacement) else Modifier
+                    ListRow(c, rowEndInset, selection, onPick, rowCaller, rowLabels, m)
                 }
             }
             if (filtered.isEmpty() && data.loaded) {
@@ -361,15 +374,22 @@ private fun ContactList(query: String, onPick: ((Contact) -> Unit)?, selection: 
 private val rowPlacement = spring<IntOffset>(dampingRatio = 1f, stiffness = 700f, visibilityThreshold = IntOffset.VisibilityThreshold)
 
 @Composable
-private fun ListRow(c: Contact, endInset: Dp, selection: ContactSelection, onPick: ((Contact) -> Unit)?, modifier: Modifier = Modifier) {
+private fun ListRow(
+    c: Contact,
+    endInset: Dp,
+    selection: ContactSelection,
+    onPick: ((Contact) -> Unit)?,
+    callNumber: (String) -> Unit,
+    labels: RowLabels,
+    modifier: Modifier = Modifier,
+) {
     val nav = LocalNav.current
     val view = LocalView.current
     var menu by remember { mutableStateOf(false) }
-    val selectLabel = stringResource(R.string.select_action)
-    val callLabel = stringResource(R.string.call_action)
-    val messageLabel = stringResource(R.string.send_message)
+    val selectLabel = labels.select
+    val callLabel = labels.call
+    val messageLabel = labels.message
     val ctx = LocalContext.current
-    val callNumber = com.iosphone.app.ui.common.rememberCaller()
     val handleLong: () -> Unit = {
         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         if (selection.active) selection.toggle(c.id) else menu = true
@@ -388,20 +408,22 @@ private fun ListRow(c: Contact, endInset: Dp, selection: ContactSelection, onPic
                 else -> nav.push(Route.ContactDetail(c.id))
             }
         }
-        QuickMenu(
-            expanded = menu,
-            onDismiss = { menu = false },
-            contact = c,
-            number = null,
-            extra = buildList {
-                val first = c.phones.firstOrNull()?.number
-                if (onPick == null && first != null) {
-                    add(MenuItem(callLabel, icon = Icons.Filled.Call) { callNumber(first) })
-                    add(MenuItem(messageLabel, icon = Icons.Filled.ChatBubble) { com.iosphone.app.telecom.Messaging.open(ctx, first) })
-                }
-                if (onPick == null) add(MenuItem(selectLabel, icon = Icons.Filled.Check) { selection.start(c.id) })
-            },
-        )
+        if (menu) {
+            QuickMenu(
+                expanded = true,
+                onDismiss = { menu = false },
+                contact = c,
+                number = null,
+                extra = buildList {
+                    val first = c.phones.firstOrNull()?.number
+                    if (onPick == null && first != null) {
+                        add(MenuItem(callLabel, icon = Icons.Filled.Call) { callNumber(first) })
+                        add(MenuItem(messageLabel, icon = Icons.Filled.ChatBubble) { com.iosphone.app.telecom.Messaging.open(ctx, first) })
+                    }
+                    if (onPick == null) add(MenuItem(selectLabel, icon = Icons.Filled.Check) { selection.start(c.id) })
+                },
+            )
+        }
     }
 }
 
@@ -446,6 +468,9 @@ private fun SectionHeader(letter: String) {
         )
     }
 }
+
+@androidx.compose.runtime.Immutable
+private class RowLabels(val select: String, val call: String, val message: String)
 
 @Composable
 fun ContactRow(

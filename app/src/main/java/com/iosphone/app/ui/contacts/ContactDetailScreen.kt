@@ -692,7 +692,7 @@ private fun Modifier.fadeUnderHeader(scroll: ScrollState, fromPx: Float, toPx: F
 @Composable
 private fun DetailCard(pal: DetailPalette, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(pal.card),
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(com.iosuite.core.IosDesign.CardRadius)).background(pal.card),
         content = content,
     )
 }

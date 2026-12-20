@@ -74,6 +74,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.iosphone.app.data.AppSettings
 import com.iosphone.app.ui.theme.Ios
+import com.iosuite.core.liquidRim
 import com.iosphone.app.ui.theme.IosType
 
 /**
@@ -81,35 +82,7 @@ import com.iosphone.app.ui.theme.IosType
  * middle, a faint inner sheen on the upper half and a hairline. Drawn behind the content, cached per size.
  */
 fun Modifier.liquidEdge(shape: Shape, strength: Float = 1f): Modifier = composed {
-    val dark = Ios.colors.dark
-    drawWithCache {
-        val outline = shape.createOutline(size, layoutDirection, this)
-        val w = size.width
-        val h = size.height
-        val hi = (if (dark) 0.46f else 0.95f) * strength
-        val lo = (if (dark) 0.05f else 0.12f) * strength
-        val rim = Brush.linearGradient(
-            0f to Color.White.copy(alpha = hi.coerceAtMost(1f)),
-            0.32f to Color.White.copy(alpha = lo),
-            0.68f to Color.White.copy(alpha = lo),
-            1f to Color.White.copy(alpha = (hi * 0.72f).coerceAtMost(1f)),
-            start = Offset(0f, 0f),
-            end = Offset(w, h),
-        )
-        val sheen = Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = (if (dark) 0.10f else 0.26f) * strength), Color.Transparent),
-            startY = 0f,
-            endY = h * 0.6f,
-        )
-        val rimStroke = Stroke(1.1.dp.toPx())
-        val hairStroke = Stroke(0.5.dp.toPx())
-        val hair = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.07f)
-        onDrawBehind {
-            drawOutline(outline, brush = sheen)
-            drawOutline(outline, color = hair, style = hairStroke)
-            drawOutline(outline, brush = rim, style = rimStroke)
-        }
-    }
+    this.liquidRim(shape, Ios.colors.dark, strength)
 }
 
 /** iOS 27 "Liquid Glass" slider: 0 = clear, 1 = fully tinted. The default (0.45) keeps the original tint. */
@@ -224,11 +197,12 @@ fun Modifier.iosRow(onLongClick: (() -> Unit)?, onClick: () -> Unit): Modifier =
         }
 }
 
-fun Modifier.pressable(enabled: Boolean = true, pressedScale: Float = 0.93f, onClick: () -> Unit): Modifier = composed {
+fun Modifier.pressable(enabled: Boolean = true, pressedScale: Float = 0.95f, onClick: () -> Unit): Modifier = composed {
     var pressed by remember { mutableStateOf(false) }
+    // Apple's interactive spring: the press-in starts on the touch-down frame, the release settles with almost no overshoot.
     val s = animateFloatAsState(
         targetValue = if (pressed) pressedScale else 1f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+        animationSpec = Motion.press(),
         label = "press",
     )
     this
