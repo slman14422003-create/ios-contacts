@@ -76,6 +76,8 @@ import com.iosphone.app.data.AppSettings
 import com.iosphone.app.ui.theme.Ios
 import com.iosuite.core.liquidRim
 import com.iosphone.app.ui.theme.IosType
+import com.iosphone.app.ui.theme.autoDir
+import com.iosphone.app.ui.theme.ltr
 
 /**
  * Liquid Glass rim light: a bright specular edge on the top-left and bottom-right corners that fades through the
@@ -340,6 +342,7 @@ class MenuItem(
     val icon: ImageVector? = null,
     val checked: Boolean = false,
     val destructive: Boolean = false,
+    val subtitle: String? = null,
     val onClick: () -> Unit,
 )
 
@@ -383,7 +386,7 @@ fun GlassMenu(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .height(46.dp)
+                            .height(if (item.subtitle != null) 60.dp else 46.dp)
                             .pressable(pressedScale = 0.98f) {
                                 onDismiss()
                                 item.onClick()
@@ -397,11 +400,26 @@ fun GlassMenu(
                             }
                         }
                         Spacer(Modifier.width(10.dp))
-                        BasicText(
-                            item.label,
-                            style = IosType.body.copy(color = if (item.destructive) colors.red else colors.label),
-                            modifier = Modifier.weight(1f),
-                        )
+                        if (item.subtitle != null) {
+                            Column(Modifier.weight(1f)) {
+                                BasicText(
+                                    item.label,
+                                    style = IosType.body.copy(color = if (item.destructive) colors.red else colors.label).ltr(),
+                                    maxLines = 1,
+                                )
+                                BasicText(
+                                    item.subtitle,
+                                    style = IosType.footnote.copy(color = colors.secondaryLabel).autoDir(),
+                                    maxLines = 1,
+                                )
+                            }
+                        } else {
+                            BasicText(
+                                item.label,
+                                style = IosType.body.copy(color = if (item.destructive) colors.red else colors.label).autoDir(),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                         if (item.icon != null) {
                             Image(
                                 item.icon,

@@ -1,14 +1,12 @@
 package com.iosphone.app.ui.contacts
 
-import android.app.AlertDialog
-import android.app.DatePickerDialog
+import com.iosphone.app.ui.common.Motion
 import android.graphics.BitmapFactory
 import android.provider.ContactsContract.CommonDataKinds.Email
 import android.provider.ContactsContract.CommonDataKinds.Event
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.CommonDataKinds.StructuredPostal
 import android.view.HapticFeedbackConstants
-import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -165,16 +163,7 @@ private class FieldEntry(val id: Int, initialType: Int, initialCustom: String, i
 private val CardShape = RoundedCornerShape(com.iosuite.core.IosDesign.CardRadius)
 
 private fun askCustomLabel(context: android.content.Context, title: String, current: String, onDone: (String) -> Unit) {
-    val input = EditText(context).apply {
-        setText(current)
-        setSingleLine(true)
-    }
-    AlertDialog.Builder(context)
-        .setTitle(title)
-        .setView(input)
-        .setPositiveButton(android.R.string.ok) { _, _ -> onDone(input.text.toString().trim()) }
-        .setNegativeButton(android.R.string.cancel, null)
-        .show()
+    com.iosphone.app.ui.common.IosPrompt.current = com.iosphone.app.ui.common.IosPrompt.Text(title, current, true, onDone)
 }
 
 private fun pickDate(context: android.content.Context, current: String, onPicked: (String) -> Unit) {
@@ -183,13 +172,11 @@ private fun pickDate(context: android.content.Context, current: String, onPicked
     if (m != null) {
         cal.set(m.groupValues[1].toInt(), m.groupValues[2].toInt() - 1, m.groupValues[3].toInt())
     }
-    DatePickerDialog(
-        context,
-        { _, y, mo, d -> onPicked("%04d-%02d-%02d".format(y, mo + 1, d)) },
+    com.iosphone.app.ui.common.IosPrompt.current = com.iosphone.app.ui.common.IosPrompt.Date(
         cal.get(Calendar.YEAR),
         cal.get(Calendar.MONTH),
         cal.get(Calendar.DAY_OF_MONTH),
-    ).show()
+    ) { y, mo, d -> onPicked("%04d-%02d-%02d".format(y, mo + 1, d)) }
 }
 
 /** Date as the user should read it: yyyy-MM-dd becomes a localised date, --MM-dd (no year) a day and month. */
@@ -747,7 +734,7 @@ private fun ColumnScope.EntryRow(entry: FieldEntry, onGone: () -> Unit, content:
     AnimatedVisibility(
         visibleState = entry.state,
         enter = expandVertically(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) + fadeIn(tween(180)),
-        exit = shrinkVertically(tween(200)) + fadeOut(tween(140)),
+        exit = shrinkVertically(Motion.smooth(0.36f)) + fadeOut(tween(140)),
     ) {
         Column {
             content()

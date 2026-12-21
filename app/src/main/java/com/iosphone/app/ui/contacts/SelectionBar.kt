@@ -134,8 +134,7 @@ private fun showMore(
         context.getString(R.string.send_message),
         context.getString(R.string.send_email),
     )
-    android.app.AlertDialog.Builder(context)
-        .setItems(labels) { _, which ->
+    com.iosphone.app.ui.common.IosPrompt.current = com.iosphone.app.ui.common.IosPrompt.Choice(null, labels.toList()) { which ->
             val ids = selection.ids.toList()
             val picked = ids.mapNotNull { data.contactById(it) }
             when (which) {
@@ -175,7 +174,7 @@ private fun showMore(
                     if (numbers.isNotEmpty()) {
                         runCatching {
                             context.startActivity(
-                                android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + numbers.joinToString(";"))),
+                                android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + android.net.Uri.encode(numbers.joinToString(";"), ";+"))),
                             )
                         }
                     }
@@ -185,12 +184,11 @@ private fun showMore(
                     if (addresses.isNotEmpty()) {
                         runCatching {
                             context.startActivity(
-                                android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:" + addresses.joinToString(","))),
+                                android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:" + android.net.Uri.encode(addresses.joinToString(","), "@,+"))),
                             )
                         }
                     }
                 }
             }
-        }
-        .show()
+    }
 }

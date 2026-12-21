@@ -1,6 +1,5 @@
 package com.iosphone.app.ui.contacts
 
-import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -173,22 +172,19 @@ fun GroupScreen(id: Long) {
                     val key = com.iosphone.app.data.SourceKeys.of(g.accountName, g.accountType)
                     // Only contacts that have a card in the group's own account can join it.
                     val candidates = data.contacts.filter { id !in it.groupIds && (it.sources.isEmpty() || key in it.sources) }
-                    val checked = BooleanArray(candidates.size)
-                    AlertDialog.Builder(context)
-                        .setTitle(R.string.add_contacts)
-                        .setMultiChoiceItems(candidates.map { it.name }.toTypedArray(), checked) { _, which, on -> checked[which] = on }
-                        .setPositiveButton(android.R.string.ok) { _, _ ->
-                            val picked = candidates.filterIndexed { i, _ -> checked[i] }.map { it.id }
-                            if (picked.isNotEmpty()) {
-                                scope.launch {
-                                    val n = ContactsWriter.addToGroup(context, g, picked)
-                                    Toast.makeText(context, if (n > 0) addedMsg else failMsg, Toast.LENGTH_SHORT).show()
-                                    data.invalidateContacts(*picked.toLongArray())
-                                }
+                    com.iosphone.app.ui.common.IosPrompt.current = com.iosphone.app.ui.common.IosPrompt.Multi(
+                        context.getString(R.string.add_contacts),
+                        candidates.map { it.name },
+                    ) { checked ->
+                        val picked = candidates.filterIndexed { i, _ -> checked[i] }.map { it.id }
+                        if (picked.isNotEmpty()) {
+                            scope.launch {
+                                val n = ContactsWriter.addToGroup(context, g, picked)
+                                Toast.makeText(context, if (n > 0) addedMsg else failMsg, Toast.LENGTH_SHORT).show()
+                                data.invalidateContacts(*picked.toLongArray())
                             }
                         }
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .show()
+                    }
                 }
             }
             val numbers = members.mapNotNull { it.phones.firstOrNull()?.number }
@@ -199,7 +195,7 @@ fun GroupScreen(id: Long) {
                     iconColor = SettingsTint.Green,
                 ) {
                     runCatching {
-                        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + numbers.joinToString(";"))))
+                        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(numbers.joinToString(";"), ";+"))))
                     }
                 }
             }
@@ -211,7 +207,7 @@ fun GroupScreen(id: Long) {
                     iconColor = SettingsTint.Blue,
                 ) {
                     runCatching {
-                        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + addresses.joinToString(","))))
+                        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + Uri.encode(addresses.joinToString(","), "@,+"))))
                     }
                 }
             }

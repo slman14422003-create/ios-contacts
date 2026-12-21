@@ -72,3 +72,10 @@ description: Progress log for the ios-contacts Android project (com.iosphone.app
 - Call path (Contacts and Phone): no SIM sheet any more. Order: chip SIM, contact SIM, default SIM setting, system default account, first SIM. SimPicker removed from both apps.
 - Phone: favorites (tiles and Classic tab) run the saved action and show its icon; QuickCallActivity places a call for a trusted suite sender.
 - Not compiled in the sandbox: build in CI and fix any compile error first.
+
+## Round 2: names, glass avatar, iOS prompts, springs
+- splitName uses the full display name so middle names survive; negative letter-spacing removed.
+- Avatar without photo is translucent glass; number menu rows show number plus label with an edge margin.
+- ui/common/IosPrompt.kt: IosPrompt.current + IosPromptHost (hosted in ContactsContent) replaces every android AlertDialog/DatePickerDialog (text, choice, multi-select, date wheels). askText/pickGroup/pickDate keep their call sites.
+- Springs replace position/scale tweens; mailto/smsto are encoded.
+- Not compiled in the sandbox: build in CI and fix any compile error first.

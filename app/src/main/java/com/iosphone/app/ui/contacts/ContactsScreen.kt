@@ -1,5 +1,6 @@
 package com.iosphone.app.ui.contacts
 
+import com.iosphone.app.ui.common.Motion
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import com.iosphone.app.ui.theme.autoDir
@@ -173,9 +174,12 @@ fun ContactsScreen(query: String = "", onPick: ((Contact) -> Unit)? = null, sele
 private val IndexWidth = 30.dp
 
 private fun splitName(c: Contact): Pair<String, String> {
-    if (c.given.isNotEmpty() && c.family.isNotEmpty()) return c.given to c.family
-    val parts = c.name.trim().split(' ').filter { it.isNotEmpty() }
-    return if (parts.size > 1) parts.dropLast(1).joinToString(" ") to parts.last() else "" to c.name
+    val full = c.name.trim()
+    if (c.family.isNotEmpty() && full.length > c.family.length && full.endsWith(c.family)) {
+        return full.removeSuffix(c.family).trim() to c.family
+    }
+    val parts = full.split(' ').filter { it.isNotEmpty() }
+    return if (parts.size > 1) parts.dropLast(1).joinToString(" ") to parts.last() else "" to full
 }
 
 private fun sortName(c: Contact, byLast: Boolean): String {
@@ -360,7 +364,7 @@ private fun ContactList(query: String, onPick: ((Contact) -> Unit)?, selection: 
             visible = isActive,
             modifier = Modifier.align(Alignment.Center),
             enter = fadeIn(tween(160)) + scaleIn(spring(dampingRatio = 0.6f, stiffness = 500f), initialScale = 0.6f),
-            exit = fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.8f),
+            exit = fadeOut(tween(140)) + scaleOut(Motion.smooth(0.24f), targetScale = 0.8f),
         ) {
             BasicText(
                 lastLetter,

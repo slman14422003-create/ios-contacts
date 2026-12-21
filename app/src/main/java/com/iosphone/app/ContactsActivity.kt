@@ -1,6 +1,5 @@
 package com.iosphone.app
 
-import android.app.AlertDialog
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
@@ -230,9 +229,7 @@ class ContactsActivity : ComponentActivity() {
     }
 
     private fun choose(items: List<String>, onChosen: (String) -> Unit) {
-        AlertDialog.Builder(this)
-            .setItems(items.toTypedArray()) { _, which -> onChosen(items[which]) }
-            .show()
+        com.iosphone.app.ui.common.IosPrompt.current = com.iosphone.app.ui.common.IosPrompt.Choice(null, items) { which -> onChosen(items[which]) }
     }
 
     private fun finishWith(uri: Uri) {

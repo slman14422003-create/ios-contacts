@@ -19,7 +19,7 @@ import com.iosphone.app.util.PhoneFormat
 import com.iosphone.app.util.QuickCopy
 
 /** Places a popup under (or above, when there is no room) its anchor and keeps it inside the window. */
-class ClampedBelowProvider(private val gapPx: Int) : PopupPositionProvider {
+class ClampedBelowProvider(private val gapPx: Int, private val edgePx: Int = (12 * android.content.res.Resources.getSystem().displayMetrics.density).toInt()) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
@@ -27,7 +27,7 @@ class ClampedBelowProvider(private val gapPx: Int) : PopupPositionProvider {
         popupContentSize: IntSize,
     ): IntOffset {
         val x = (anchorBounds.center.x - popupContentSize.width / 2)
-            .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+            .coerceIn(edgePx, (windowSize.width - popupContentSize.width - edgePx).coerceAtLeast(edgePx))
         val below = anchorBounds.bottom + gapPx
         val y = if (below + popupContentSize.height <= windowSize.height) {
             below

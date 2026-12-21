@@ -148,6 +148,7 @@ fun ContactsContent(
     }
     CompositionLocalProvider(LocalAppData provides data, LocalNav provides nav) {
         RequestPermissionsOnce()
+        com.iosphone.app.ui.common.IosPromptHost()
         Box(Modifier.fillMaxSize().background(colors.background)) {
             val menuOpen = ScreenBlur.count > 0
             val menuBlur by animateFloatAsState(if (menuOpen) Motion.MenuBlur else 0f, tween(Motion.MenuMs, easing = Motion.MenuEase), label = "menuBlur")

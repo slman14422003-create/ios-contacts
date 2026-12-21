@@ -188,7 +188,8 @@ private fun ContactDetailContent(contact: Contact) {
     var circleMenu by remember { mutableStateOf(0) }
     var favMenu by remember { mutableStateOf(0) }
     var favAction by remember { mutableStateOf("") }
-    val gapPx = with(density) { 6.dp.roundToPx() }
+    val gapPx = with(density) { 8.dp.roundToPx() }
+    val edgePx = with(density) { 14.dp.roundToPx() }
     val actionMessage = stringResource(R.string.fav_action_message)
     val actionCall = stringResource(R.string.call_action)
     val actionVideo = stringResource(R.string.fav_action_video)
@@ -332,30 +333,30 @@ private fun ContactDetailContent(contact: Contact) {
                     .graphicsLayer { translationY = maxOf(0f, scroll.value - (circlesTop - pinCircles)) },
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                val phoneItems: ((String) -> Unit) -> List<MenuItem> = { act ->
+                val phoneItems: (androidx.compose.ui.graphics.vector.ImageVector, (String) -> Unit) -> List<MenuItem> = { icon, act ->
                     contact.phones.map { ph ->
-                        MenuItem(ph.label + "  " + PhoneFormat.format(ph.number)) { act(ph.number) }
+                        MenuItem(PhoneFormat.format(ph.number), icon = icon, subtitle = ph.label.cap()) { act(ph.number) }
                     }
                 }
                 val openMessage: (String) -> Unit = { n -> com.iosphone.app.telecom.Messaging.open(context, n, hero = flight()) }
                 val openMail: (String) -> Unit = { a ->
-                    runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$a"))) }
+                    runCatching { context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", a, null))) }
                 }
                 CircleWithMenu(
                     IosIcons.Message, first != null, pal, circleMenu == 1, { circleMenu = it },
-                    1, phoneItems(openMessage), gapPx,
+                    1, phoneItems(IosIcons.Message, openMessage), gapPx, edgePx,
                 ) { openMessage(first!!.number) }
                 CircleWithMenu(
                     IosIcons.Phone, first != null, pal, circleMenu == 2, { circleMenu = it },
-                    2, phoneItems { call(it) }, gapPx,
+                    2, phoneItems(IosIcons.Phone) { call(it) }, gapPx, edgePx,
                 ) { call(first!!.number) }
                 CircleWithMenu(
                     Icons.Filled.Videocam, first != null, pal, circleMenu == 3, { circleMenu = it },
-                    3, phoneItems { videoCall(it) }, gapPx,
+                    3, phoneItems(Icons.Filled.Videocam) { videoCall(it) }, gapPx, edgePx,
                 ) { videoCall(first!!.number) }
                 CircleWithMenu(
                     Icons.Filled.Mail, contact.emails.isNotEmpty(), pal, circleMenu == 4, { circleMenu = it },
-                    4, contact.emails.map { e -> MenuItem(e.label + "  " + e.address) { openMail(e.address) } }, gapPx,
+                    4, contact.emails.map { e -> MenuItem(e.address, icon = Icons.Filled.Mail, subtitle = e.label.cap()) { openMail(e.address) } }, gapPx, edgePx,
                 ) { openMail(contact.emails.first().address) }
             }
             Spacer(Modifier.height(37.dp))
@@ -424,7 +425,7 @@ private fun ContactDetailContent(contact: Contact) {
                                 Modifier.fillMaxWidth().combinedClickable(
                                     onClick = {
                                         runCatching {
-                                            context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + email.address)))
+                                            context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", email.address, null)))
                                         }
                                     },
                                     onLongClick = {
@@ -625,18 +626,18 @@ private fun ContactDetailContent(contact: Contact) {
                             onDismiss = { favMenu = 0 },
                             items = actionItems,
                             width = 250.dp,
-                            positionProvider = ClampedBelowProvider(gapPx),
+                            positionProvider = ClampedBelowProvider(gapPx, edgePx),
                         )
                         GlassMenu(
                             expanded = favMenu == 2,
                             onDismiss = { favMenu = 0 },
                             items = if (favAction == ContactPrefs.MAIL) {
-                                contact.emails.map { e -> MenuItem(e.label + "  " + e.address) { commitFavorite(favAction, e.address) } }
+                                contact.emails.map { e -> MenuItem(e.address, icon = Icons.Filled.Mail, subtitle = e.label.cap()) { commitFavorite(favAction, e.address) } }
                             } else {
-                                contact.phones.map { ph -> MenuItem(ph.label + "  " + PhoneFormat.format(ph.number)) { commitFavorite(favAction, ph.number) } }
+                                contact.phones.map { ph -> MenuItem(PhoneFormat.format(ph.number), icon = favoriteMenuIcon(favAction), subtitle = ph.label.cap()) { commitFavorite(favAction, ph.number) } }
                             },
-                            width = 290.dp,
-                            positionProvider = ClampedBelowProvider(gapPx),
+                            width = 264.dp,
+                            positionProvider = ClampedBelowProvider(gapPx, edgePx),
                         )
                     }
                 }
@@ -718,7 +719,7 @@ internal fun detailPalette(): DetailPalette {
                 card = Color.White.copy(alpha = 0.09f),
                 line = Color.White.copy(alpha = 0.20f),
                 glass = Color.Black.copy(alpha = 0.16f),
-                avatarFill = Color.Black.copy(alpha = 0.05f),
+                avatarFill = Color.White.copy(alpha = 0.12f),
                 backdrop = Brush.verticalGradient(
                     0f to Color(0xFF6B7590),
                     0.13f to Color(0xFF6A7392),
@@ -908,6 +909,15 @@ private fun shareContact(context: android.content.Context, contact: Contact) {
     }
 }
 
+private fun String.cap(): String = replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+
+private fun favoriteMenuIcon(action: String): androidx.compose.ui.graphics.vector.ImageVector = when (action) {
+    ContactPrefs.MESSAGE -> IosIcons.Message
+    ContactPrefs.VIDEO -> Icons.Filled.Videocam
+    ContactPrefs.MAIL -> Icons.Filled.Mail
+    else -> IosIcons.Phone
+}
+
 @Composable
 private fun CircleWithMenu(
     icon: ImageVector,
@@ -918,6 +928,7 @@ private fun CircleWithMenu(
     id: Int,
     items: List<MenuItem>,
     gapPx: Int,
+    edgePx: Int,
     onSingle: () -> Unit,
 ) {
     Box {
@@ -926,8 +937,8 @@ private fun CircleWithMenu(
             expanded = open && items.size > 1,
             onDismiss = { setOpen(0) },
             items = items,
-            width = 290.dp,
-            positionProvider = ClampedBelowProvider(gapPx),
+            width = 264.dp,
+            positionProvider = ClampedBelowProvider(gapPx, edgePx),
         )
     }
 }

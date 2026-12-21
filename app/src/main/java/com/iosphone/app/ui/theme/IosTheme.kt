@@ -92,7 +92,7 @@ val LocalIosColors = staticCompositionLocalOf { IosLight }
 fun TextStyle.ltr(): TextStyle = copy(textDirection = TextDirection.Ltr)
 
 /** Names follow the direction of their own script (Arabic names right-to-left, Latin left-to-right). */
-fun TextStyle.autoDir(): TextStyle = copy(textDirection = TextDirection.Content)
+fun TextStyle.autoDir(): TextStyle = copy(textDirection = TextDirection.Content, letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified)
 
 object IosType {
     private val base = FontFamily.SansSerif
@@ -100,7 +100,7 @@ object IosType {
 
     /** Any letter spacing breaks Arabic joining and makes the measured width differ from the drawn one (wrapped / clipped words), so Arabic-script UIs get none. */
     private fun ls(v: Float): androidx.compose.ui.unit.TextUnit =
-        if (java.util.Locale.getDefault().language in noSpacing) androidx.compose.ui.unit.TextUnit.Unspecified else v.sp
+        androidx.compose.ui.unit.TextUnit.Unspecified
     val largeTitle get() = TextStyle(fontFamily = base, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = ls(0.37f))
     val title1 get() = TextStyle(fontFamily = base, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
     val title3 get() = TextStyle(fontFamily = base, fontSize = 20.sp, fontWeight = FontWeight.Normal, letterSpacing = ls(0.38f))
@@ -111,7 +111,7 @@ object IosType {
     val caption get() = TextStyle(fontFamily = base, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     val tabLabel get() = TextStyle(fontFamily = base, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = ls(0.12f))
     val keypadDigit get() = TextStyle(fontFamily = base, fontSize = 36.sp, fontWeight = FontWeight.Normal)
-    val keypadLetters get() = TextStyle(fontFamily = base, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = ls(2.5f))
+    val keypadLetters get() = TextStyle(fontFamily = base, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.5.sp)
     val dialedNumber get() = TextStyle(fontFamily = base, fontSize = 46.sp, fontWeight = FontWeight.Medium)
 }
 

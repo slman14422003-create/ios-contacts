@@ -13,7 +13,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
@@ -47,9 +46,8 @@ fun initialsOf(name: String): String {
 fun Avatar(name: String, photoUri: String?, size: Dp, modifier: Modifier = Modifier, shape: Shape = CircleShape) {
     val colors = Ios.colors
     val px = with(LocalDensity.current) { size.roundToPx() }
-    val avatarBrush = remember(colors.avatarTop, colors.avatarBottom) {
-        Brush.verticalGradient(listOf(colors.avatarTop, colors.avatarBottom))
-    }
+    val fill = if (colors.dark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.07f)
+    val ink = if (colors.dark) Color.White else Color(0xFF3A3A3C)
     val initials = remember(name) { initialsOf(name) }
     val photo = rememberAvatarPhoto(photoUri, px)
     val entry = photo.entry
@@ -57,7 +55,8 @@ fun Avatar(name: String, photoUri: String?, size: Dp, modifier: Modifier = Modif
         modifier = modifier
             .size(size)
             .clip(shape)
-            .background(avatarBrush),
+            .background(fill)
+            .liquidEdge(shape),
         contentAlignment = Alignment.Center,
     ) {
         if (entry != null) {
@@ -68,13 +67,13 @@ fun Avatar(name: String, photoUri: String?, size: Dp, modifier: Modifier = Modif
                     Icons.Filled.Person,
                     null,
                     Modifier.size(size * 0.6f),
-                    colorFilter = ColorFilter.tint(Color.White),
+                    colorFilter = ColorFilter.tint(ink),
                 )
             } else {
                 BasicText(
                     initials,
                     style = TextStyle(
-                        color = Color.White,
+                        color = ink,
                         fontSize = (size.value * 0.4f).sp,
                         fontWeight = FontWeight.Medium,
                     ),
