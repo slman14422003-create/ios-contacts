@@ -20,7 +20,7 @@ import com.iosphone.app.ui.common.Route
 import com.iosphone.app.ui.shell.ContactsChrome
 import com.iosphone.app.ui.shell.ContactsContent
 import com.iosphone.app.ui.shell.ContactsViewModel
-import eightbitlab.com.blurview.BlurTarget
+import com.iosuite.core.glass.GlassSource
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.layout.fillMaxSize
@@ -74,8 +74,9 @@ class ContactsActivity : ComponentActivity() {
             }
         }
 
+        com.iosuite.core.glass.Glass.init(this)
         val root = FrameLayout(this)
-        val target = BlurTarget(this)
+        val target = GlassSource(this)
         val content = ComposeView(this).apply {
             setContent {
                 IosTheme(syncSystemBars = true) {

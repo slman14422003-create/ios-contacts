@@ -45,8 +45,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
-import eightbitlab.com.blurview.BlurTarget
-import eightbitlab.com.blurview.BlurView
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -62,6 +60,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -129,7 +128,7 @@ fun Modifier.menuSurface(shape: Shape): Modifier = composed {
 }
 
 /** Set only for UI that sits *above* a BlurTarget (e.g. the bottom bar). When null, glass falls back to a translucent fill. */
-val LocalBlurTarget = staticCompositionLocalOf<BlurTarget?> { null }
+val LocalBlurTarget = staticCompositionLocalOf<com.iosuite.core.glass.GlassSource?> { null }
 
 /**
  * iOS-style glass surface. With a [LocalBlurTarget] it blurs whatever is scrolling underneath
@@ -146,6 +145,10 @@ fun GlassBox(
 ) {
     val c = Ios.colors
     val target = LocalBlurTarget.current
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val corner = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val ground = c.background.toArgb()
     Box(
         modifier = modifier
             .shadow(
@@ -155,25 +158,28 @@ fun GlassBox(
                 ambientColor = Color.Black.copy(alpha = if (c.dark) 0.35f else 0.08f),
                 spotColor = Color.Black.copy(alpha = if (c.dark) 0.5f else 0.18f),
             )
-            .clip(shape),
+            .clip(shape)
+            .onSizeChanged { size ->
+                corner.floatValue = glassCorner(shape, size.width, size.height, density, direction)
+            },
         contentAlignment = contentAlignment,
     ) {
         if (target != null) {
             val tint = (overlay ?: c.blurTint.withClarity()).toArgb()
+            androidx.compose.runtime.SideEffect { target.setBackgroundColor(ground) }
             AndroidView(
-                factory = { ctx ->
-                    BlurView(ctx).also { v ->
-                        v.setupWith(target, 1f, false).setBlurRadius(blurRadius)
-                        v.setOverlayColor(tint)
-                    }
+                factory = { ctx -> com.iosuite.core.glass.GlassView(ctx).also { v -> v.source = target } },
+                update = { v ->
+                    v.tint = tint
+                    v.blurDp = blurRadius / 6.5f
+                    v.corner = corner.floatValue
                 },
-                update = { v -> v.setOverlayColor(tint) },
                 modifier = Modifier.matchParentSize(),
             )
         } else {
             Box(Modifier.matchParentSize().background(overlay ?: c.glass.withClarity()))
         }
-        Box(Modifier.matchParentSize().liquidEdge(shape))
+        if (target == null) Box(Modifier.matchParentSize().liquidEdge(shape))
         content()
     }
 }
@@ -455,5 +461,15 @@ fun GlassMenu(
             properties = PopupProperties(focusable = true),
             content = body,
         )
+    }
+}
+
+private fun glassCorner(shape: Shape, width: Int, height: Int, density: androidx.compose.ui.unit.Density, direction: LayoutDirection): Float {
+    if (width <= 0 || height <= 0) return 0f
+    val outline = shape.createOutline(androidx.compose.ui.geometry.Size(width.toFloat(), height.toFloat()), direction, density)
+    return when (outline) {
+        is androidx.compose.ui.graphics.Outline.Rounded -> outline.roundRect.topLeftCornerRadius.x
+        is androidx.compose.ui.graphics.Outline.Rectangle -> 0f
+        else -> minOf(width, height) / 2f
     }
 }

@@ -230,30 +230,8 @@ fun SettingsToggleRow(
 @Composable
 fun IosSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
     val colors = Ios.colors
-    val t by animateFloatAsState(
-        targetValue = if (checked) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMedium),
-        label = "switchKnob",
-    )
     val off = if (colors.dark) Color(0x5C787880) else Color(0x29787880)
-    val track by animateColorAsState(if (checked) colors.green else off, tween(200), label = "switchTrack")
-    Box(
-        Modifier
-            .width(51.dp)
-            .height(31.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(track)
-            .pointerInput(checked) { detectTapGestures { onChange(!checked) } }
-            .padding(2.dp),
-    ) {
-        Box(
-            Modifier
-                .offset(x = (20f * t).dp)
-                .size(27.dp)
-                .shadow(3.dp, CircleShape)
-                .background(Color.White, CircleShape),
-        )
-    }
+    com.iosuite.core.SpringSwitch(checked, onChange, colors.green, off)
 }
 
 @Composable
