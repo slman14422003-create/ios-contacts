@@ -84,3 +84,8 @@ description: Progress log for the ios-contacts Android project (com.iosphone.app
 - ContactDetailScreen/ContactEditorScreen: the provider load (loadOne) is keyed on id only and goes through util.safely, which rethrows CancellationException. Before, the list finishing its load cancelled the effect, runCatching swallowed the cancellation, seed stayed null and nav.pop() closed the page (the app seemed to crash on a cold start from the call log). The page now pops only after AppData.loaded and when the contact is still missing.
 - core LiquidGlass.liquidRim: inner lensing band clipped to the shape, zero-size guard (identical in the three apps).
 - Not compiled in the sandbox: build in CI and fix any compile error first.
+
+## Round 4: elastic press
+- core ElasticPress.kt: Modifier.elasticPress swells under the finger, stretches and shifts toward it, and springs back with a small overshoot (Motion.apple response .22/.6 in, .42/.5 out); it only observes pointers, never consumes.
+- Used by PadKey (Phone keypad and in-call pad) and by the glass buttons in all three apps.
+- Not compiled in the sandbox: build in CI and fix any compile error first.

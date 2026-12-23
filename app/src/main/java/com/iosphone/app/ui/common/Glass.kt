@@ -74,6 +74,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.iosphone.app.data.AppSettings
 import com.iosphone.app.ui.theme.Ios
+import com.iosuite.core.elasticPress
 import com.iosuite.core.liquidRim
 import com.iosphone.app.ui.theme.IosType
 import com.iosphone.app.ui.theme.autoDir
@@ -267,6 +268,7 @@ fun GlassIconButton(
                 scaleX = scale.value
                 scaleY = scale.value
             }
+            .elasticPress(swell = 0f, stretch = 0.07f, reach = 3.dp)
             .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -293,6 +295,7 @@ fun GlassCircleButton(
                 scaleX = scale.value
                 scaleY = scale.value
             }
+            .elasticPress(swell = 0f, stretch = 0.07f, reach = 3.dp)
             .clickable(interactionSource = source, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -323,6 +326,7 @@ fun GlassTextButton(
                 scaleX = scale.value
                 scaleY = scale.value
             }
+            .elasticPress(swell = 0f, stretch = 0.07f, reach = 3.dp)
             .clickable(interactionSource = source, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
