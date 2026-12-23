@@ -218,7 +218,7 @@ fun ContactEditorScreen(
     var missing by remember(id) { mutableStateOf(false) }
     LaunchedEffect(id) {
         if (id != null && loaded == null) {
-            val c = runCatching { ContactsRepository.loadOne(context, id) }.getOrNull()
+            val c = com.iosphone.app.util.safely { ContactsRepository.loadOne(context, id) }
             if (c == null) missing = true else loaded = c
         }
     }

@@ -79,3 +79,8 @@ description: Progress log for the ios-contacts Android project (com.iosphone.app
 - ui/common/IosPrompt.kt: IosPrompt.current + IosPromptHost (hosted in ContactsContent) replaces every android AlertDialog/DatePickerDialog (text, choice, multi-select, date wheels). askText/pickGroup/pickDate keep their call sites.
 - Springs replace position/scale tweens; mailto/smsto are encoded.
 - Not compiled in the sandbox: build in CI and fix any compile error first.
+
+## Round 3: detail crash from call log, glass rim
+- ContactDetailScreen/ContactEditorScreen: the provider load (loadOne) is keyed on id only and goes through util.safely, which rethrows CancellationException. Before, the list finishing its load cancelled the effect, runCatching swallowed the cancellation, seed stayed null and nav.pop() closed the page (the app seemed to crash on a cold start from the call log). The page now pops only after AppData.loaded and when the contact is still missing.
+- core LiquidGlass.liquidRim: inner lensing band clipped to the shape, zero-size guard (identical in the three apps).
+- Not compiled in the sandbox: build in CI and fix any compile error first.

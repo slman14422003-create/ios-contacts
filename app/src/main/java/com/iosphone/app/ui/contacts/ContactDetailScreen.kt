@@ -1,5 +1,7 @@
 package com.iosphone.app.ui.contacts
 
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import com.iosuite.core.heroAnchor as com_heroAnchor
 import com.iosuite.core.heroTarget as com_heroTarget
 import com.iosphone.app.ui.theme.ltr
@@ -118,10 +120,15 @@ fun ContactDetailScreen(id: Long) {
     var seed by remember(id) { mutableStateOf<Contact?>(null) }
     // A contact the list does not show (hidden by a filter, or the list is still loading) is read from the provider.
     // The screen closes only when the provider no longer has it either (deleted).
-    LaunchedEffect(id, cached == null) {
-        if (cached == null && seed == null) {
-            seed = runCatching { ContactsRepository.loadOne(context, id) }.getOrNull()
-            if (seed == null) nav.pop()
+    LaunchedEffect(id) {
+        if (data.contactById(id) == null && seed == null) {
+            val one = com.iosphone.app.util.safely { ContactsRepository.loadOne(context, id) }
+            if (one != null) {
+                seed = one
+            } else {
+                snapshotFlow { data.loaded }.first { it }
+                if (data.contactById(id) == null) nav.pop()
+            }
         }
     }
     val contact = cached ?: seed
