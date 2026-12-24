@@ -1,5 +1,6 @@
 package com.iosphone.app.ui.contacts
 
+import com.iosuite.core.liquidRim
 import com.iosphone.app.ui.common.Motion
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -452,7 +453,7 @@ private fun ClipNumberRow(number: String, onSave: () -> Unit, onDismiss: () -> U
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(colors.card)
+            .background(colors.card).liquidRim(RoundedCornerShape(20.dp), colors.dark, 0.6f)
             .iosRow(onSave)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

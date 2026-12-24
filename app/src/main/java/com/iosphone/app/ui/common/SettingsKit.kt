@@ -1,5 +1,6 @@
 package com.iosphone.app.ui.common
 
+import com.iosuite.core.liquidRim
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -108,7 +109,7 @@ fun SettingsGroup(
         )
     }
     Column(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(com.iosuite.core.IosDesign.CardRadius)).background(colors.card),
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(com.iosuite.core.IosDesign.CardRadius)).background(colors.card).liquidRim(RoundedCornerShape(com.iosuite.core.IosDesign.CardRadius), colors.dark, 0.6f),
         content = content,
     )
     if (footer != null) {

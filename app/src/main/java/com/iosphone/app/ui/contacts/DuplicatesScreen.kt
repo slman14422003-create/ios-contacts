@@ -1,5 +1,6 @@
 package com.iosphone.app.ui.contacts
 
+import com.iosuite.core.liquidRim
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -127,7 +128,7 @@ fun DuplicatesScreen() {
 @Composable
 private fun DuplicateCard(group: List<Contact>, enabled: Boolean, onMerge: () -> Unit) {
     val colors = Ios.colors
-    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(com.iosuite.core.IosDesign.CardRadius)).background(colors.card)) {
+    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(com.iosuite.core.IosDesign.CardRadius)).background(colors.card).liquidRim(RoundedCornerShape(com.iosuite.core.IosDesign.CardRadius), colors.dark, 0.6f)) {
         group.forEachIndexed { index, c ->
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),

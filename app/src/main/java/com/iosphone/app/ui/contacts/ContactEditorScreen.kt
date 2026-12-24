@@ -1,5 +1,6 @@
 package com.iosphone.app.ui.contacts
 
+import com.iosuite.core.liquidRim
 import com.iosphone.app.ui.common.Motion
 import android.graphics.BitmapFactory
 import android.provider.ContactsContract.CommonDataKinds.Email
@@ -717,6 +718,7 @@ private fun EditorCard(content: @Composable ColumnScope.() -> Unit) {
             .fillMaxWidth()
             .clip(CardShape)
             .background(pal.card)
+            .liquidRim(CardShape, Ios.colors.dark, 0.6f)
             .animateContentSize(spring(dampingRatio = 1f, stiffness = 700f)),
         content = content,
     )

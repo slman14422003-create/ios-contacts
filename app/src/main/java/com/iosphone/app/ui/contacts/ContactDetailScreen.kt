@@ -1,5 +1,17 @@
 package com.iosphone.app.ui.contacts
 
+import com.iosuite.core.liquidRim
+import android.graphics.Bitmap
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import com.iosuite.core.rememberAvatarPhoto
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.first
 import com.iosuite.core.heroAnchor as com_heroAnchor
@@ -238,6 +250,7 @@ private fun ContactDetailContent(contact: Contact) {
     val progress: () -> Float = { (scroll.value / (circlesTop - pinCircles).coerceAtLeast(1f)).coerceIn(0f, 1f) }
 
     Box(Modifier.fillMaxSize().background(pal.backdrop)) {
+        DetailBackdrop(contact.photoUri ?: contact.thumbUri, colors.dark)
         Box(
             Modifier
                 .align(Alignment.TopCenter)
@@ -704,6 +717,60 @@ private fun ContactDetailContent(contact: Contact) {
     }
 }
 
+private const val BackdropPx = 48
+
+@Composable
+private fun DetailBackdrop(uri: String?, dark: Boolean) {
+    if (uri == null) return
+    val entry = rememberAvatarPhoto(uri, 96).entry ?: return
+    val soft by produceState<ImageBitmap?>(null, entry) {
+        value = withContext(Dispatchers.Default) { runCatching { softened(entry.bitmap) }.getOrNull() }
+    }
+    val image = soft ?: return
+    val shown = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { shown.animateTo(1f, tween(220)) }
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown.value }) {
+        Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.Medium)
+        Box(Modifier.fillMaxSize().background(if (dark) Color.Black.copy(alpha = 0.46f) else Color.White.copy(alpha = 0.62f)))
+    }
+}
+
+private fun softened(source: ImageBitmap): ImageBitmap {
+    val src = source.asAndroidBitmap()
+    val scale = BackdropPx.toFloat() / maxOf(src.width, src.height)
+    val w = (src.width * scale).toInt().coerceAtLeast(1)
+    val h = (src.height * scale).toInt().coerceAtLeast(1)
+    val small = Bitmap.createScaledBitmap(src, w, h, true)
+    var from = IntArray(w * h)
+    small.getPixels(from, 0, w, 0, 0, w, h)
+    var to = IntArray(w * h)
+    repeat(3) {
+        boxBlur(from, to, w, h, 1, w)
+        boxBlur(to, from, h, w, w, 1)
+    }
+    to = from
+    return Bitmap.createBitmap(to, w, h, Bitmap.Config.ARGB_8888).asImageBitmap()
+}
+
+private fun boxBlur(from: IntArray, to: IntArray, length: Int, lines: Int, step: Int, lineStep: Int) {
+    val radius = 4
+    for (line in 0 until lines) {
+        for (i in 0 until length) {
+            var r = 0
+            var g = 0
+            var b = 0
+            for (k in -radius..radius) {
+                val c = from[line * lineStep + (i + k).coerceIn(0, length - 1) * step]
+                r += (c shr 16) and 0xFF
+                g += (c shr 8) and 0xFF
+                b += c and 0xFF
+            }
+            val n = radius * 2 + 1
+            to[line * lineStep + i * step] = (0xFF shl 24) or ((r / n) shl 16) or ((g / n) shl 8) or (b / n)
+        }
+    }
+}
+
 internal class DetailPalette(
     val ink: Color,
     val sub: Color,
@@ -780,8 +847,9 @@ private fun Modifier.fadeUnderHeader(scroll: ScrollState, fromPx: Float, toPx: F
 
 @Composable
 private fun DetailCard(pal: DetailPalette, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(com.iosuite.core.IosDesign.CardRadius)
     Column(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(com.iosuite.core.IosDesign.CardRadius)).background(pal.card),
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(shape).background(pal.card).liquidRim(shape, Ios.colors.dark, 0.75f),
         content = content,
     )
 }
