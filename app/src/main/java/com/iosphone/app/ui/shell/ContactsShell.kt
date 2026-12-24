@@ -137,10 +137,14 @@ fun ContactsContent(
                 // Mark the request done first and import outside this effect: importing changes data.contacts, which
                 // restarts the effect, and a restart would cancel the import half way and then run it a second time.
                 onRequestHandled()
-                importScope.launch {
-                    val count = ContactIntents.importVcard(context, r.uri)
-                    val text = if (count > 0) context.getString(R.string.vcard_imported, count) else context.getString(R.string.vcard_failed)
-                    Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+                val title = context.getString(R.string.import_contacts)
+                com.iosphone.app.ui.common.IosPrompt.current = com.iosphone.app.ui.common.IosPrompt.Choice(title, listOf(title)) {
+                    importScope.launch {
+                        val count = ContactIntents.importVcard(context, r.uri)
+                        val text = if (count > 0) context.getString(R.string.vcard_imported, count) else context.getString(R.string.vcard_failed)
+                        Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+                        data.invalidateContacts()
+                    }
                 }
             }
         }

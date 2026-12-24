@@ -1,5 +1,7 @@
 package com.iosphone.app
 
+import java.io.File
+import java.io.InputStream
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -159,13 +161,37 @@ object ContactIntents {
 
     /** Imports every card of a .vcf file into [account] (null = this device). Returns how many contacts were saved. */
     suspend fun importVcard(context: Context, uri: Uri, account: ContactSource? = null): Int = withContext(Dispatchers.IO) {
-        val bytes = runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+        if (isPrivateFile(context, uri)) return@withContext 0
+        val drafts = runCatching {
+            val bytes = context.contentResolver.openInputStream(uri)?.use { readLimited(it) }
+            bytes?.let { b -> VCards.parse(String(b, Charsets.UTF_8)).map { it.toDraft() } }
+        }.getOrElse { if (it is Exception || it is OutOfMemoryError) null else throw it }
             ?: return@withContext 0
-        val cards = VCards.parse(String(bytes, Charsets.UTF_8))
-        val drafts = cards.map { it.toDraft() }
         val target = account ?: ContactsRepository.sources(context).firstOrNull { it.key == AppSettings.defaultSource }
         ContactsWriter.saveMany(context, drafts, target)
     }
+
+    private fun isPrivateFile(context: Context, uri: Uri): Boolean {
+        if (uri.scheme != "file") return false
+        return runCatching {
+            val path = File(uri.path.orEmpty()).canonicalPath
+            val own = File(context.applicationInfo.dataDir).canonicalPath
+            path.startsWith(own + File.separator) || path.startsWith("/proc/")
+        }.getOrDefault(true)
+    }
+
+    private fun readLimited(input: InputStream): ByteArray? {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val n = input.read(buffer)
+            if (n < 0) return out.toByteArray()
+            if (out.size() + n > VCARD_LIMIT) return null
+            out.write(buffer, 0, n)
+        }
+    }
+
+    private const val VCARD_LIMIT = 32 * 1024 * 1024
 }
 
 class VCard {
