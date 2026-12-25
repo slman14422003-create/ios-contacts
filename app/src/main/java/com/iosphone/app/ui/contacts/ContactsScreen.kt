@@ -1,5 +1,8 @@
 package com.iosphone.app.ui.contacts
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.combinedClickable
 import com.iosuite.core.liquidRim
 import com.iosphone.app.ui.common.Motion
 import androidx.compose.ui.unit.LayoutDirection
@@ -228,7 +231,8 @@ private fun ContactList(query: String, onPick: ((Contact) -> Unit)?, selection: 
             if (frequent.isNotEmpty()) add(TopSection("freq", R.string.frequently_contacted, frequent))
         }
     }
-    val topCount = topSections.sumOf { 1 + it.people.size }
+    val favoriteCards = onPick == null && !selection.active
+    val topCount = topSections.sumOf { if (favoriteCards && it.key == "fav") 2 else 1 + it.people.size }
     val clipNumber = rememberClipboardNumber()
     var clipDismissed by remember { mutableStateOf<String?>(null) }
     val showClip = onPick == null && !selection.active && query.isBlank() && clipNumber != null &&
@@ -301,7 +305,11 @@ private fun ContactList(query: String, onPick: ((Contact) -> Unit)?, selection: 
                 stickyHeader(key = "t_" + section.key, contentType = "header") {
                     SectionHeader(stringResource(section.titleRes))
                 }
-                items(section.people, key = { section.key + "_" + it.id }, contentType = { "contact" }) { c ->
+                if (favoriteCards && section.key == "fav") {
+                    item(key = "fav_cards", contentType = "cards") {
+                        FavoriteCards(section.people, rowEndInset, selection, rowCaller, rowLabels)
+                    }
+                } else items(section.people, key = { section.key + "_" + it.id }, contentType = { "contact" }) { c ->
                     // Placement animation only while selecting (rows close up after a delete); idle scrolling pays nothing for it.
                     val m = if (selection.active) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = rowPlacement) else Modifier
                     ListRow(c, rowEndInset, selection, onPick, rowCaller, rowLabels, m)
@@ -442,6 +450,124 @@ private fun ListRow(
                 },
             )
         }
+    }
+}
+
+@Composable
+private fun FavoriteCards(
+    people: List<Contact>,
+    endInset: Dp,
+    selection: ContactSelection,
+    callNumber: (String) -> Unit,
+    labels: RowLabels,
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val overflow = people.size > 8
+    val shown = if (overflow && !expanded) people.take(7) else people
+    val cells: List<Contact?> = if (overflow) shown + listOf<Contact?>(null) else shown
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 16.dp, end = endInset.coerceAtLeast(16.dp), top = 8.dp, bottom = 8.dp)) {
+        val width = (maxWidth - 36.dp) / 4
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            for (line in cells.chunked(4)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    for (c in line) {
+                        if (c != null) FavoriteCard(c, width, selection, callNumber, labels)
+                        else MoreCard(people.drop(shown.size), expanded, width) { expanded = !expanded }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun cardFill(dark: Boolean): Color = if (dark) Color(0xFF262628) else Color(0xFFF0F0F3)
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FavoriteCard(
+    c: Contact,
+    width: Dp,
+    selection: ContactSelection,
+    callNumber: (String) -> Unit,
+    labels: RowLabels,
+) {
+    val colors = Ios.colors
+    val nav = LocalNav.current
+    val view = LocalView.current
+    val ctx = LocalContext.current
+    var menu by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(22.dp)
+    Column(
+        Modifier.width(width).combinedClickable(
+            onClick = { nav.push(Route.ContactDetail(c.id)) },
+            onLongClick = {
+                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                menu = true
+            },
+        ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.size(width, width * 1.5f).clip(shape).background(cardFill(colors.dark)).liquidRim(shape, colors.dark, 0.5f),
+            contentAlignment = Alignment.Center,
+        ) {
+            Avatar(c.name, c.photoUri ?: c.thumbUri, width * 0.62f)
+        }
+        Spacer(Modifier.height(6.dp))
+        BasicText(
+            c.name.trim().split(' ').firstOrNull().orEmpty(),
+            style = IosType.footnote.copy(color = colors.secondaryLabel),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (menu) {
+            QuickMenu(
+                expanded = true,
+                onDismiss = { menu = false },
+                contact = c,
+                number = null,
+                extra = buildList {
+                    val first = c.phones.firstOrNull()?.number
+                    if (first != null) {
+                        add(MenuItem(labels.call, icon = Icons.Filled.Call) { callNumber(first) })
+                        add(MenuItem(labels.message, icon = Icons.Filled.ChatBubble) { com.iosphone.app.telecom.Messaging.open(ctx, first) })
+                    }
+                    add(MenuItem(labels.select, icon = Icons.Filled.Check) { selection.start(c.id) })
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun MoreCard(rest: List<Contact>, expanded: Boolean, width: Dp, onClick: () -> Unit) {
+    val colors = Ios.colors
+    val height = width * 1.5f
+    val miniWidth = (width - 6.dp) / 2
+    val miniHeight = (height - 6.dp) / 2
+    val shape = RoundedCornerShape(16.dp)
+    Column(Modifier.width(width).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (line in 0..1) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (column in 0..1) {
+                        val c = rest.getOrNull(line * 2 + column)
+                        Box(
+                            Modifier.size(miniWidth, miniHeight).clip(shape).background(cardFill(colors.dark)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (c != null) Avatar(c.name, c.thumbUri, miniWidth * 0.7f)
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        BasicText(
+            stringResource(if (expanded) R.string.show_less else R.string.show_all),
+            style = IosType.footnote.copy(color = colors.secondaryLabel),
+            maxLines = 1,
+        )
     }
 }
 

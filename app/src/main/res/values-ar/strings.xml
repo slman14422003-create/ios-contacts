@@ -136,4 +136,6 @@
     <string name="telegram">Telegram</string>
     <string name="fav_action_message">رسالة</string>
     <string name="fav_action_video">فيديو</string>
+    <string name="show_all">عرض الكل</string>
+    <string name="show_less">عرض أقل</string>
 </resources>
